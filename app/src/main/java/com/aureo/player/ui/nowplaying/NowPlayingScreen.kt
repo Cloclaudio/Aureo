@@ -180,8 +180,8 @@ fun NowPlayingScreen(
                     }
                     IconButton(onClick = onPlayPause, modifier = Modifier.size(80.dp)) {
                         Icon(
-                            imageVector = if (ui.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (ui.isPlaying) "Pause" else "Lecture",
+                            imageVector = if (ui.showPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (ui.showPause) "Pause" else "Lecture",
                             tint = active,
                             modifier = Modifier.size(64.dp),
                         )

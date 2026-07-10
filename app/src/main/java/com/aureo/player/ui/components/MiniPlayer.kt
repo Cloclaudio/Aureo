@@ -73,7 +73,7 @@ fun MiniPlayer(
             }
             IconButton(onClick = onPlayPause) {
                 Icon(
-                    imageVector = if (ui.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    imageVector = if (ui.showPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = null,
                 )
             }

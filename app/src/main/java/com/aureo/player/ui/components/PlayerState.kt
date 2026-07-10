@@ -14,6 +14,8 @@ import androidx.media3.common.Player
 data class PlayerUiState(
     val hasMedia: Boolean = false,
     val isPlaying: Boolean = false,
+    val playWhenReady: Boolean = false,
+    val playbackState: Int = Player.STATE_IDLE,
     val title: String? = null,
     val artist: String? = null,
     val album: String? = null,
@@ -25,12 +27,22 @@ data class PlayerUiState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val shuffle: Boolean = false,
 ) {
+    /**
+     * Whether the transport button should show "pause". Driven by the play *intent*
+     * ([playWhenReady]) rather than [isPlaying], so the button is responsive and correct even before
+     * the session confirms the READY state to the controller.
+     */
+    val showPause: Boolean
+        get() = playWhenReady && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
+
     // ByteArray in a data class needs value-based equals/hashCode to avoid churn.
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is PlayerUiState) return false
         return hasMedia == other.hasMedia &&
             isPlaying == other.isPlaying &&
+            playWhenReady == other.playWhenReady &&
+            playbackState == other.playbackState &&
             title == other.title &&
             artist == other.artist &&
             album == other.album &&
@@ -68,6 +80,8 @@ fun rememberPlayerUiState(player: Player?): State<PlayerUiState> {
             return PlayerUiState(
                 hasMedia = player.currentMediaItem != null,
                 isPlaying = player.isPlaying,
+                playWhenReady = player.playWhenReady,
+                playbackState = player.playbackState,
                 title = metadata.title?.toString(),
                 artist = metadata.artist?.toString(),
                 album = metadata.albumTitle?.toString(),

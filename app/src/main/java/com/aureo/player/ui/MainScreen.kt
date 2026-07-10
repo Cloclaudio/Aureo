@@ -82,7 +82,7 @@ fun MainScreen(
 
     // Poll position for the seek bar while a track is loaded.
     var positionMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(controller, playerState.mediaId, playerState.isPlaying) {
+    LaunchedEffect(controller, playerState.mediaId, playerState.playWhenReady) {
         while (true) {
             positionMs = controller?.currentPosition ?: 0L
             delay(500)
@@ -182,7 +182,13 @@ fun MainScreen(
 }
 
 private fun MediaController.togglePlay() {
-    if (isPlaying) pause() else play()
+    // Toggle on the play intent, not isPlaying, so it works before the session confirms READY.
+    if (playWhenReady) {
+        pause()
+    } else {
+        if (playbackState == Player.STATE_ENDED) seekTo(0)
+        play()
+    }
 }
 
 /** Cycle OFF → ALL → ONE → OFF. */
