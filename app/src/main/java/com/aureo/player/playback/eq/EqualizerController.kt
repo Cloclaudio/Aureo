@@ -83,12 +83,18 @@ class EqualizerController(context: Context) {
         scope.launch { prefs.setEqEnabled(enabled) }
     }
 
+    /** Applies a band level live (no persistence — call [commitBandLevels] when the drag ends). */
     fun setBandLevel(index: Int, millibels: Int) {
         if (index !in 0 until bandCount) return
         levels[index] = millibels.coerceIn(minMb, maxMb)
         selectedPreset = -1
         runCatching { equalizer?.setBandLevel(index.toShort(), levels[index].toShort()) }
+            .onFailure { Log.w(TAG, "setBandLevel($index) failed", it) }
         publish(_state.value.enabled)
+    }
+
+    /** Persists the current custom band levels — called once per slider gesture, not per tick. */
+    fun commitBandLevels() {
         scope.launch {
             prefs.setEqLevels(levels.toList())
             prefs.setEqPreset(-1)

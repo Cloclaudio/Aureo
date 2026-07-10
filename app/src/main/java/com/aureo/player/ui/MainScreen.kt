@@ -101,12 +101,16 @@ fun MainScreen(
         }
     }
 
-    // Poll position for the seek bar while a track is loaded.
+    // Seek-bar position: refresh once on track/intent changes, and poll only while playing
+    // (paused position is stable — seeks update it directly below).
     var positionMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(controller, playerState.mediaId, playerState.playWhenReady) {
-        while (true) {
-            positionMs = controller?.currentPosition ?: 0L
-            delay(500)
+        positionMs = controller?.currentPosition ?: 0L
+        if (playerState.playWhenReady) {
+            while (true) {
+                delay(500)
+                positionMs = controller?.currentPosition ?: 0L
+            }
         }
     }
 
@@ -205,7 +209,10 @@ fun MainScreen(
             formatLabel = formatLabel,
             bitPerfectStatus = bitPerfectStatus,
             positionMs = positionMs,
-            onSeek = { controller?.seekTo(it) },
+            onSeek = { target ->
+                controller?.seekTo(target)
+                positionMs = target // keep the bar in place when paused (no polling then)
+            },
             onPlayPause = { controller?.togglePlay() },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPreviousMediaItem() },
@@ -235,6 +242,7 @@ fun MainScreen(
             state = eqState,
             onSetEnabled = equalizer::setEnabled,
             onSetBand = equalizer::setBandLevel,
+            onCommitBands = equalizer::commitBandLevels,
             onUsePreset = equalizer::usePreset,
             onDismiss = { showEqualizer = false },
         )

@@ -21,6 +21,8 @@
 #include <android/log.h>
 #include <linux/usbdevice_fs.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
+#include <unistd.h>
 
 #include <atomic>
 #include <cerrno>
@@ -40,6 +42,10 @@ namespace {
 
 constexpr int kNumUrbs = 4;
 constexpr int kPacketsPerUrb = 8;
+
+// Niceness of Android's URGENT_AUDIO thread priority (apps can't get SCHED_FIFO; this keeps the
+// reaping thread scheduled ahead of normal work so the endpoint isn't starved under CPU load).
+constexpr int kUrgentAudioNiceness = -19;
 
 // Simple single-producer/single-consumer byte ring buffer, guarded by the driver mutex.
 struct Ring {
@@ -138,6 +144,10 @@ void fillUrb(IsoDriver *d, usbdevfs_urb *urb) {
 }
 
 void workerLoop(IsoDriver *d) {
+    if (setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), kUrgentAudioNiceness) != 0) {
+        LOGI("setpriority(URGENT_AUDIO) failed: %s", strerror(errno));
+    }
+
     for (auto *urb : d->urbs) {
         fillUrb(d, urb);
         if (ioctl(d->fd, USBDEVFS_SUBMITURB, urb) < 0) {

@@ -42,6 +42,7 @@ fun EqualizerScreen(
     state: EqualizerState,
     onSetEnabled: (Boolean) -> Unit,
     onSetBand: (Int, Int) -> Unit,
+    onCommitBands: () -> Unit,
     onUsePreset: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -83,6 +84,7 @@ fun EqualizerScreen(
                         minMb = state.minLevelMb,
                         maxMb = state.maxLevelMb,
                         onLevel = { onSetBand(index, it) },
+                        onLevelFinished = onCommitBands,
                     )
                 }
 
@@ -122,7 +124,14 @@ private fun PresetPicker(state: EqualizerState, onUsePreset: (Int) -> Unit) {
 }
 
 @Composable
-private fun BandRow(label: String, levelMb: Int, minMb: Int, maxMb: Int, onLevel: (Int) -> Unit) {
+private fun BandRow(
+    label: String,
+    levelMb: Int,
+    minMb: Int,
+    maxMb: Int,
+    onLevel: (Int) -> Unit,
+    onLevelFinished: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -132,6 +141,7 @@ private fun BandRow(label: String, levelMb: Int, minMb: Int, maxMb: Int, onLevel
         Slider(
             value = levelMb.toFloat(),
             onValueChange = { onLevel(it.toInt()) },
+            onValueChangeFinished = onLevelFinished,
             valueRange = minMb.toFloat()..maxMb.toFloat(),
             modifier = Modifier.weight(1f),
         )
