@@ -106,17 +106,19 @@ class UsbAudioManager(context: Context) {
             fileDescriptor = connection.fileDescriptor,
             altSetting = alt,
             sampleRate = rate,
-            intervalsPerSecond = intervalsPerSecond(device, alt.bInterval),
+            intervalsPerSecond = intervalsPerSecond(caps.version, alt.bInterval),
         )
     }
 
-    /** Isochronous service intervals per second, from bus speed and the endpoint bInterval. */
-    private fun intervalsPerSecond(device: UsbDevice, bInterval: Int): Int {
+    /**
+     * Isochronous service intervals per second. `UsbDevice.getSpeed()` is not public SDK, so we use
+     * the UAC version as a proxy for the bus speed: UAC1 devices enumerate at full speed (1 ms
+     * frames), UAC2 devices at high speed (125 µs micro-frames).
+     */
+    private fun intervalsPerSecond(version: UacVersion, bInterval: Int): Int {
         val interval = bInterval.coerceAtLeast(1)
-        val highSpeedOrFaster =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && device.speed >= UsbDevice.SPEED_HIGH
-        return if (highSpeedOrFaster) {
-            // 8000 microframes/s; service interval = 2^(bInterval-1) microframes.
+        return if (version == UacVersion.UAC2) {
+            // 8000 micro-frames/s; service interval = 2^(bInterval-1) micro-frames.
             (8000 / (1 shl (interval - 1))).coerceAtLeast(1)
         } else {
             // Full speed: 1 ms frames; service interval = bInterval ms.
