@@ -9,3 +9,7 @@ find_library(log-lib log)
 target_link_libraries(aureo_usb ${log-lib})
 
 target_compile_options(aureo_usb PRIVATE -Wall -Wextra)
+
+# Align LOAD segments to 16 KB so the library loads on Android 15+ 16 KB-page devices.
+# (NDK r28+ does this by default; the flag makes it work on older NDKs too.)
+target_link_options(aureo_usb PRIVATE "-Wl,-z,max-page-size=16384")

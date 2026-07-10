@@ -80,6 +80,8 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.documentfile)
+    // Force the 16 KB-page-aligned build (pulled transitively by Compose ui-graphics).
+    implementation(libs.androidx.graphics.path)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.material)
