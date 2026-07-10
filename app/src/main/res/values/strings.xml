@@ -1,17 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Aureo</string>
-    <string name="choose_folder">Choisir un dossier de musique</string>
-    <string name="choose_folder_desc">Sélectionnez le dossier racine contenant vos fichiers audio.</string>
-    <string name="pick_folder">Parcourir…</string>
-    <string name="grant_all_files">Accès complet aux fichiers (mode direct)</string>
-    <string name="up">Dossier parent</string>
-    <string name="play">Lecture</string>
-    <string name="pause">Pause</string>
-    <string name="previous">Précédent</string>
-    <string name="next">Suivant</string>
-    <string name="now_playing">Lecture en cours</string>
-    <string name="dsd_unsupported">La lecture DSD arrive dans une prochaine version (phase bit-perfect).</string>
-    <string name="empty_folder">Aucun dossier ou fichier audio ici.</string>
-    <string name="notification_channel_name">Lecture</string>
+    <string name="app_name" translatable="false">Aureo</string>
+
+    <!-- Setup screen -->
+    <string name="setup_tagline">Choisissez le dossier racine de votre musique.</string>
+    <string name="setup_pick_folder">Parcourir un dossier…</string>
+    <string name="setup_all_files_access">Accès complet aux fichiers</string>
+
+    <!-- Top bar & menus -->
+    <string name="action_sort">Trier</string>
+    <string name="action_usb_output">Sortie USB</string>
+    <string name="action_more">Plus</string>
+    <string name="action_close">Fermer</string>
+    <string name="menu_equalizer">Égaliseur</string>
+    <string name="menu_change_folder">Changer de dossier</string>
+    <string name="menu_about">À propos</string>
+
+    <!-- Sort orders -->
+    <string name="sort_name_asc">Nom (A→Z)</string>
+    <string name="sort_name_desc">Nom (Z→A)</string>
+    <string name="sort_date_new">Plus récents</string>
+    <string name="sort_date_old">Plus anciens</string>
+
+    <!-- Browser -->
+    <string name="browser_empty">Aucun dossier ou fichier audio ici.</string>
+    <string name="file_type_dsd">%1$s · DSD → DoP</string>
+    <string name="storage_root">Stockage</string>
+
+    <!-- Player -->
+    <string name="now_playing_title">Lecture en cours</string>
+    <string name="cd_play">Lecture</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_previous">Précédent</string>
+    <string name="cd_next">Suivant</string>
+    <string name="cd_shuffle">Aléatoire</string>
+    <string name="cd_repeat">Répéter</string>
+    <string name="cd_collapse">Réduire</string>
+    <string name="cd_queue">File d\'attente</string>
+
+    <!-- Bit-perfect badge -->
+    <string name="bp_active">BIT-PERFECT · %1$s</string>
+    <string name="bp_ready">Bit-perfect prêt · %1$s</string>
+    <string name="bp_fallback">Sortie standard · pas de bit-perfect pour %1$s</string>
+    <string name="bp_this_format">ce format</string>
+    <string name="bp_no_dac">Bit-perfect : brancher un DAC USB</string>
+    <string name="bp_unsupported">Bit-perfect : Android 14+ requis</string>
+    <string name="usb_dac_default">DAC USB</string>
+
+    <!-- Queue -->
+    <string name="queue_title">File d\'attente (%1$d)</string>
+    <string name="queue_clear">Vider la file</string>
+    <string name="queue_move_up">Monter</string>
+    <string name="queue_move_down">Descendre</string>
+    <string name="queue_remove">Retirer</string>
+
+    <!-- Equalizer -->
+    <string name="eq_unavailable">Égaliseur non disponible sur cet appareil.</string>
+    <string name="eq_preset">Préréglage : %1$s</string>
+    <string name="eq_custom">Personnalisé</string>
+    <string name="eq_note">L\'égaliseur s\'applique à la sortie Android standard. Il est contourné (pour préserver le signal) en mode bit-perfect et USB natif.</string>
+
+    <!-- About -->
+    <string name="about_title">Aureo %1$s</string>
+    <string name="about_tagline">Lecteur de musique audiophile.</string>
+    <string name="about_features">• Formats : MP3, FLAC, WAV, OGG, DSD (DoP)\n• Bit-perfect natif (Android 14+) vers DAC USB\n• Driver USB Audio Class isochrone (route « USB natif »)\n• Égaliseur, file d\'attente, tri</string>
+    <string name="about_bp_note">Le mode bit-perfect restitue le flux sans altération, à la fréquence native du fichier.</string>
+
+    <!-- USB output dialog -->
+    <string name="usb_no_device">Aucun DAC USB détecté. Branchez un DAC en USB-C.</string>
+    <string name="usb_detected">DAC détecté : %1$s</string>
+    <string name="usb_grant_access">Autoriser l\'accès</string>
+    <string name="usb_class">Classe</string>
+    <string name="usb_interfaces">Interfaces audio</string>
+    <string name="usb_max_depth">Profondeur max</string>
+    <string name="usb_max_rate">Fréquence max</string>
+    <string name="usb_dop_dsd64">DoP DSD64</string>
+    <string name="usb_yes">oui</string>
+    <string name="usb_not_detected">non détecté</string>
+    <string name="usb_rate_via_clock">— (via horloge UAC2)</string>
+    <string name="usb_native_missing">Moteur natif non compilé. Activez-le avec -PenableNativeUsb pour tester la sortie isochrone.</string>
+    <string name="usb_test_native">Tester la sortie native</string>
+    <string name="route_auto">Auto (Android / bit-perfect)</string>
+    <string name="route_usb_native">USB natif (driver isochrone)</string>
 </resources>

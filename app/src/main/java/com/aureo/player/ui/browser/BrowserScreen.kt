@@ -26,8 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aureo.player.R
 import com.aureo.player.data.BrowserEntry
 
 @Composable
@@ -48,7 +50,7 @@ fun BrowserScreen(
 
                 state.entries.isEmpty() ->
                     Text(
-                        text = "Aucun dossier ou fichier audio ici.",
+                        text = stringResource(R.string.browser_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -122,7 +124,11 @@ private fun EntryRow(entry: BrowserEntry, onClick: () -> Unit) {
             )
             if (!entry.isDirectory) {
                 Text(
-                    text = entry.extension.uppercase() + if (entry.isDsd) " · DSD → DoP" else "",
+                    text = if (entry.isDsd) {
+                        stringResource(R.string.file_type_dsd, entry.extension.uppercase())
+                    } else {
+                        entry.extension.uppercase()
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                 )

@@ -26,11 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aureo.player.R
 
 @Composable
 fun QueueScreen(
@@ -52,15 +54,15 @@ fun QueueScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Fermer")
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_close))
                     }
                     Text(
-                        text = "File d'attente (${queue.items.size})",
+                        text = stringResource(R.string.queue_title, queue.items.size),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onClear, enabled = queue.items.isNotEmpty()) {
-                        Icon(Icons.Filled.PlaylistRemove, contentDescription = "Vider la file")
+                        Icon(Icons.Filled.PlaylistRemove, contentDescription = stringResource(R.string.queue_clear))
                     }
                 }
 
@@ -123,13 +125,13 @@ private fun QueueRow(
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         IconButton(onClick = onMoveUp, enabled = !isFirst) {
-            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Monter")
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.queue_move_up))
         }
         IconButton(onClick = onMoveDown, enabled = !isLast) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descendre")
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.queue_move_down))
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, contentDescription = "Retirer")
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.queue_remove))
         }
     }
 }

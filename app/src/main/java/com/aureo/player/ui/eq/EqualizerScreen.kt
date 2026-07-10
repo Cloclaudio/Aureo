@@ -30,10 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aureo.player.R
 import com.aureo.player.playback.eq.EqualizerState
 import java.util.Locale
 
@@ -57,9 +59,13 @@ fun EqualizerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Fermer")
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_close))
                     }
-                    Text("Égaliseur", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.menu_equalizer),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (state.available) {
                         Switch(checked = state.enabled, onCheckedChange = onSetEnabled)
                     }
@@ -67,7 +73,7 @@ fun EqualizerScreen(
 
                 if (!state.available) {
                     Text(
-                        "Égaliseur non disponible sur cet appareil.",
+                        stringResource(R.string.eq_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -89,8 +95,7 @@ fun EqualizerScreen(
                 }
 
                 Text(
-                    text = "L'égaliseur s'applique à la sortie Android standard. Il est contourné " +
-                        "(pour préserver le signal) en mode bit-perfect et USB natif.",
+                    text = stringResource(R.string.eq_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
@@ -104,10 +109,10 @@ fun EqualizerScreen(
 private fun PresetPicker(state: EqualizerState, onUsePreset: (Int) -> Unit) {
     if (state.presets.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val label = state.presets.getOrNull(state.selectedPreset) ?: "Personnalisé"
+    val label = state.presets.getOrNull(state.selectedPreset) ?: stringResource(R.string.eq_custom)
     Box(Modifier.padding(vertical = 8.dp)) {
         OutlinedButton(onClick = { open = true }) {
-            Text("Préréglage : $label")
+            Text(stringResource(R.string.eq_preset, label))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             state.presets.forEachIndexed { index, name ->

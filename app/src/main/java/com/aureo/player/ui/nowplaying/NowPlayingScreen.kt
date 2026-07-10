@@ -36,12 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
+import com.aureo.player.R
 import com.aureo.player.playback.bitperfect.BitPerfectMode
 import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.ui.components.Artwork
@@ -78,16 +80,16 @@ fun NowPlayingScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onCollapse) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Réduire")
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_collapse))
                     }
                     Text(
-                        text = "Lecture en cours",
+                        text = stringResource(R.string.now_playing_title),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                     )
                     IconButton(onClick = onShowQueue) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "File d'attente")
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.cd_queue))
                     }
                 }
 
@@ -171,21 +173,21 @@ fun NowPlayingScreen(
                     IconButton(onClick = onToggleShuffle) {
                         Icon(
                             Icons.Filled.Shuffle,
-                            contentDescription = "Aléatoire",
+                            contentDescription = stringResource(R.string.cd_shuffle),
                             tint = if (ui.shuffle) active else idle,
                         )
                     }
                     IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
                         Icon(
                             Icons.Filled.SkipPrevious,
-                            contentDescription = "Précédent",
+                            contentDescription = stringResource(R.string.cd_previous),
                             modifier = Modifier.size(38.dp),
                         )
                     }
                     IconButton(onClick = onPlayPause, modifier = Modifier.size(80.dp)) {
                         Icon(
                             imageVector = if (ui.showPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (ui.showPause) "Pause" else "Lecture",
+                            contentDescription = stringResource(if (ui.showPause) R.string.cd_pause else R.string.cd_play),
                             tint = active,
                             modifier = Modifier.size(64.dp),
                         )
@@ -193,7 +195,7 @@ fun NowPlayingScreen(
                     IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
                         Icon(
                             Icons.Filled.SkipNext,
-                            contentDescription = "Suivant",
+                            contentDescription = stringResource(R.string.cd_next),
                             modifier = Modifier.size(38.dp),
                         )
                     }
@@ -204,7 +206,7 @@ fun NowPlayingScreen(
                             } else {
                                 Icons.Filled.Repeat
                             },
-                            contentDescription = "Répéter",
+                            contentDescription = stringResource(R.string.cd_repeat),
                             tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) idle else active,
                         )
                     }
@@ -259,15 +261,16 @@ private fun BitPerfectBadge(status: BitPerfectStatus) {
         BitPerfectMode.ACTIVE -> {
             val rate = status.sampleRateHz?.let { String.format(Locale.ROOT, "%.1f kHz", it / 1000f) }
             val bits = status.bitDepth?.let { "$it bit" }
-            "BIT-PERFECT · " + listOfNotNull(rate, bits, status.deviceName).joinToString(" · ")
+            stringResource(R.string.bp_active, listOfNotNull(rate, bits, status.deviceName).joinToString(" · "))
         }
-        BitPerfectMode.READY -> "Bit-perfect prêt · ${status.deviceName ?: "DAC USB"}"
-        BitPerfectMode.FALLBACK -> {
-            val rate = status.sampleRateHz?.let { "${it / 1000} kHz" } ?: "ce format"
-            "Sortie standard · pas de bit-perfect pour $rate"
-        }
-        BitPerfectMode.NO_DAC -> "Bit-perfect : brancher un DAC USB"
-        BitPerfectMode.UNSUPPORTED -> "Bit-perfect : Android 14+ requis"
+        BitPerfectMode.READY ->
+            stringResource(R.string.bp_ready, status.deviceName ?: stringResource(R.string.usb_dac_default))
+        BitPerfectMode.FALLBACK -> stringResource(
+            R.string.bp_fallback,
+            status.sampleRateHz?.let { "${it / 1000} kHz" } ?: stringResource(R.string.bp_this_format),
+        )
+        BitPerfectMode.NO_DAC -> stringResource(R.string.bp_no_dac)
+        BitPerfectMode.UNSUPPORTED -> stringResource(R.string.bp_unsupported)
     }
 
     val container =

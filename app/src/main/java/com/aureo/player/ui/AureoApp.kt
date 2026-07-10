@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,14 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aureo.player.AureoApplication
 import com.aureo.player.BuildConfig
+import com.aureo.player.R
 import com.aureo.player.data.AppPreferences
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.PlaybackConnection
+import com.aureo.player.ui.usb.UsbActions
+import com.aureo.player.ui.usb.UsbUiState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,6 +59,12 @@ fun AureoApp(connection: PlaybackConnection) {
     val bitPerfectStatus by application.bitPerfectController.status.collectAsStateWithLifecycle()
     val usbState by application.usbAudioManager.state.collectAsStateWithLifecycle()
     val outputRoute by application.outputRoute.collectAsStateWithLifecycle()
+    val usbActions = remember(application) {
+        UsbActions(
+            onSetRoute = application::setOutputRoute,
+            onRequestPermission = { application.usbAudioManager.requestPermission() },
+        )
+    }
     LaunchedEffect(Unit) { application.usbAudioManager.refresh() }
 
     // Ask for the notification permission so the playback notification is visible (Android 13+).
@@ -95,12 +106,12 @@ fun AureoApp(connection: PlaybackConnection) {
                 root = currentRoot,
                 controller = controller,
                 bitPerfectStatus = bitPerfectStatus,
-                usbState = usbState,
-                usbNativeAvailable = application.usbAudioEngine.nativeAvailable,
-                outputRoute = outputRoute,
-                onSetOutputRoute = { application.setOutputRoute(it) },
-                onRequestUsbPermission = { application.usbAudioManager.requestPermission() },
-                onProbeUsb = { application.usbAudioEngine.probe() },
+                usb = UsbUiState(
+                    state = usbState,
+                    nativeAvailable = application.usbAudioEngine.nativeAvailable,
+                    route = outputRoute,
+                ),
+                usbActions = usbActions,
                 equalizer = application.equalizerController,
                 onChangeRoot = { scope.launch { prefs.clearRoot() } },
             )
@@ -132,7 +143,7 @@ private fun SetupScreen(
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = Icons.Filled.FolderOpen,
@@ -142,13 +153,13 @@ private fun SetupScreen(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "Aureo",
+            text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Choisissez le dossier racine de votre musique.",
+            text = stringResource(R.string.setup_tagline),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -158,7 +169,7 @@ private fun SetupScreen(
             onClick = { treePicker.launch(null) },
             modifier = Modifier.widthIn(min = 220.dp),
         ) {
-            Text("Parcourir un dossier…")
+            Text(stringResource(R.string.setup_pick_folder))
         }
         // Direct file browsing needs MANAGE_EXTERNAL_STORAGE — absent from the "play" flavor.
         if (BuildConfig.ALLOW_ALL_FILES_ACCESS) {
@@ -179,7 +190,7 @@ private fun SetupScreen(
                 },
                 modifier = Modifier.widthIn(min = 220.dp),
             ) {
-                Text("Accès complet aux fichiers")
+                Text(stringResource(R.string.setup_all_files_access))
             }
         }
     }

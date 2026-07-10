@@ -3,6 +3,7 @@ package com.aureo.player.data
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
+import com.aureo.player.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -11,7 +12,7 @@ import java.io.File
  * Direct filesystem browser (file:// URIs) for the "full access" mode. Requires
  * MANAGE_EXTERNAL_STORAGE at runtime; natural for large local libraries on sideloaded builds.
  */
-class DirectFolderRepository(@Suppress("unused") private val context: Context) : FolderRepository {
+class DirectFolderRepository(private val context: Context) : FolderRepository {
 
     override suspend fun list(folder: Uri): List<BrowserEntry> = withContext(Dispatchers.IO) {
         val dir = folder.toFileOrNull() ?: return@withContext emptyList()
@@ -36,7 +37,7 @@ class DirectFolderRepository(@Suppress("unused") private val context: Context) :
     }
 
     override fun displayName(folder: Uri): String =
-        folder.toFileOrNull()?.name?.takeIf { it.isNotEmpty() } ?: "Stockage"
+        folder.toFileOrNull()?.name?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.storage_root)
 
     private fun Uri.toFileOrNull(): File? = path?.let(::File)
 }
