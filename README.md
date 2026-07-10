@@ -43,8 +43,17 @@ Le moteur audio est volontairement isolé derrière la `MediaSession` : les mote
 - JDK 17
 - `compileSdk = 35`, `minSdk = 26`
 
+Deux **flavors** de distribution :
+
+- **`full`** (défaut) — usage sideload : garde `MANAGE_EXTERNAL_STORAGE` pour le parcours
+  direct du système de fichiers.
+- **`play`** — conforme Google Play : retire cette permission (parcours via SAF uniquement,
+  l'option « Accès complet aux fichiers » disparaît de l'UI).
+
 ```bash
-./gradlew assembleDebug     # génère app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleFullDebug   # APK sideload : app/build/outputs/apk/full/debug/
+./gradlew assemblePlayDebug   # APK conforme Play Store
+./gradlew test                # tests unitaires (toutes variantes)
 ```
 
 ### Build release signé
@@ -57,7 +66,7 @@ Le moteur audio est volontairement isolé derrière la `MediaSession` : les mote
    chemins/mots de passe.
 3. Générez l'APK signé :
    ```bash
-   ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+   ./gradlew assembleFullRelease   # ou assemblePlayRelease
    ```
    Sans `keystore.properties`, le build release retombe sur la signature debug.
 

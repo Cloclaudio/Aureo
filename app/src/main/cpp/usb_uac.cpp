@@ -226,8 +226,16 @@ Java_com_aureo_player_usb_NativeUsbAudio_nativeWrite(
     auto *d = reinterpret_cast<IsoDriver *>(handle);
     if (d == nullptr || !d->running.load() || length <= 0) return -1;
 
+    // Never trust the caller-supplied length against the actual array bounds: an oversized
+    // length would make GetByteArrayRegion raise a pending exception and leave tmp unfilled.
+    if (data == nullptr || length > env->GetArrayLength(data)) return -1;
+
     std::vector<uint8_t> tmp(static_cast<size_t>(length));
     env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte *>(tmp.data()));
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return -1;
+    }
 
     std::unique_lock<std::mutex> lock(d->mtx);
     while (d->ring.space() < static_cast<size_t>(length) && d->running.load()) {

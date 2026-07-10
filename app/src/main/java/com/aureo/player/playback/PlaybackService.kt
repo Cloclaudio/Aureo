@@ -3,6 +3,8 @@ package com.aureo.player.playback
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Process
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -56,7 +58,33 @@ class PlaybackService : MediaSessionService() {
         app.equalizerController.attach(sessionId)
 
         app.bitPerfectController.attach { device -> player.setPreferredAudioDevice(device) }
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(TrustedControllerCallback())
+            .build()
+    }
+
+    /**
+     * Media3's default accepts every controller, letting any installed app pilot playback. Restrict
+     * connections to the surfaces a music player actually serves: this app, the system (lockscreen,
+     * Bluetooth AVRCP, media notification) and Android Auto / Automotive.
+     */
+    private inner class TrustedControllerCallback : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val trusted = controller.packageName == packageName ||
+                controller.uid == Process.myUid() ||
+                controller.uid == Process.SYSTEM_UID ||
+                session.isMediaNotificationController(controller) ||
+                session.isAutomotiveController(controller) ||
+                session.isAutoCompanionController(controller)
+            if (!trusted) {
+                Log.w(TAG, "Rejected MediaSession connection from ${controller.packageName} (uid ${controller.uid})")
+                return MediaSession.ConnectionResult.reject()
+            }
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -81,5 +109,9 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = null
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "AureoSession"
     }
 }

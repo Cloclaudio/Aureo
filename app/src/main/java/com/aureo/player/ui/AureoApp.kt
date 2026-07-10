@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aureo.player.AureoApplication
+import com.aureo.player.BuildConfig
 import com.aureo.player.data.AppPreferences
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.PlaybackConnection
@@ -159,24 +160,27 @@ private fun SetupScreen(
         ) {
             Text("Parcourir un dossier…")
         }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    if (Environment.isExternalStorageManager()) {
-                        onUseDirectRoot()
-                    } else {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:" + context.packageName),
-                        )
-                        manageStorageSettings.launch(intent)
+        // Direct file browsing needs MANAGE_EXTERNAL_STORAGE — absent from the "play" flavor.
+        if (BuildConfig.ALLOW_ALL_FILES_ACCESS) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        if (Environment.isExternalStorageManager()) {
+                            onUseDirectRoot()
+                        } else {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + context.packageName),
+                            )
+                            manageStorageSettings.launch(intent)
+                        }
                     }
-                }
-            },
-            modifier = Modifier.widthIn(min = 220.dp),
-        ) {
-            Text("Accès complet aux fichiers")
+                },
+                modifier = Modifier.widthIn(min = 220.dp),
+            ) {
+                Text("Accès complet aux fichiers")
+            }
         }
     }
 }

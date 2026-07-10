@@ -25,6 +25,21 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // "full" (sideload) keeps MANAGE_EXTERNAL_STORAGE for direct file browsing; "play" removes it
+    // (Google Play rejects that permission) and hides the all-files-access option in the UI.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "ALLOW_ALL_FILES_ACCESS", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ALLOW_ALL_FILES_ACCESS", "false")
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
