@@ -3,18 +3,22 @@ package com.aureo.player.playback
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.aureo.player.AureoApplication
+import com.aureo.player.playback.bitperfect.BitPerfectRenderersFactory
 
 /**
- * Background playback service. Owns the ExoPlayer + MediaSession and drives the
- * media-style notification, lockscreen controls, audio focus and "becoming noisy"
- * (headphone unplug) handling via Media3 defaults.
+ * Background playback service. Owns the ExoPlayer + MediaSession and drives the media-style
+ * notification, lockscreen controls, audio focus and "becoming noisy" handling via Media3 defaults.
  *
- * This is the MVP audio engine (native mp3/flac/wav/ogg). The bit-perfect and USB/DSD
- * engines from the plan will plug in here behind the same MediaSession.
+ * The renderers factory installs the Phase 2 bit-perfect audio sink; on Android 14+ with a USB DAC,
+ * media is routed to the DAC and played at the file's native sample rate (no Android SRC). Everything
+ * degrades silently to standard output when bit-perfect is unavailable.
  */
+@UnstableApi
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -22,7 +26,9 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        val player = ExoPlayer.Builder(this)
+        val bitPerfect = (application as AureoApplication).bitPerfectController
+
+        val player = ExoPlayer.Builder(this, BitPerfectRenderersFactory(this, bitPerfect))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -33,6 +39,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        bitPerfect.attach { device -> player.setPreferredAudioDevice(device) }
         mediaSession = MediaSession.Builder(this, player).build()
     }
 
@@ -46,6 +53,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as AureoApplication).bitPerfectController.release()
         mediaSession?.run {
             player.release()
             release()

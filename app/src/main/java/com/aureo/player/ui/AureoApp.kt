@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aureo.player.AureoApplication
 import com.aureo.player.data.AppPreferences
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.PlaybackConnection
@@ -47,6 +48,9 @@ fun AureoApp(connection: PlaybackConnection) {
     val prefs = remember { AppPreferences(context) }
     val scope = rememberCoroutineScope()
     val controller by connection.controller.collectAsStateWithLifecycle()
+
+    val bitPerfect = remember(context) { (context.applicationContext as AureoApplication).bitPerfectController }
+    val bitPerfectStatus by bitPerfect.status.collectAsStateWithLifecycle()
 
     // Ask for the notification permission so the playback notification is visible (Android 13+).
     val notifPermission = rememberLauncherForActivityResult(
@@ -86,6 +90,7 @@ fun AureoApp(connection: PlaybackConnection) {
             else -> MainScreen(
                 root = currentRoot,
                 controller = controller,
+                bitPerfectStatus = bitPerfectStatus,
                 onChangeRoot = { scope.launch { prefs.clearRoot() } },
             )
         }

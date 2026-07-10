@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aureo.player.playback.bitperfect.BitPerfectMode
+import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.ui.components.Artwork
 import com.aureo.player.ui.components.PlayerUiState
 import java.util.Locale
@@ -45,6 +47,7 @@ import java.util.Locale
 fun NowPlayingScreen(
     ui: PlayerUiState,
     formatLabel: String?,
+    bitPerfectStatus: BitPerfectStatus,
     positionMs: Long,
     onSeek: (Long) -> Unit,
     onPlayPause: () -> Unit,
@@ -134,6 +137,8 @@ fun NowPlayingScreen(
                     }
                 }
 
+                BitPerfectBadge(bitPerfectStatus)
+
                 SeekBar(
                     positionMs = positionMs,
                     durationMs = ui.durationMs,
@@ -214,4 +219,48 @@ private fun formatTime(ms: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+}
+
+@Composable
+private fun BitPerfectBadge(status: BitPerfectStatus) {
+    val active = status.mode == BitPerfectMode.ACTIVE
+    val text = when (status.mode) {
+        BitPerfectMode.ACTIVE -> {
+            val rate = status.sampleRateHz?.let { String.format(Locale.ROOT, "%.1f kHz", it / 1000f) }
+            val bits = status.bitDepth?.let { "$it bit" }
+            "BIT-PERFECT · " + listOfNotNull(rate, bits, status.deviceName).joinToString(" · ")
+        }
+        BitPerfectMode.READY -> "Bit-perfect prêt · ${status.deviceName ?: "DAC USB"}"
+        BitPerfectMode.FALLBACK -> {
+            val rate = status.sampleRateHz?.let { "${it / 1000} kHz" } ?: "ce format"
+            "Sortie standard · pas de bit-perfect pour $rate"
+        }
+        BitPerfectMode.NO_DAC -> "Bit-perfect : brancher un DAC USB"
+        BitPerfectMode.UNSUPPORTED -> "Bit-perfect : Android 14+ requis"
+    }
+
+    val container =
+        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val content =
+        if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Surface(
+        color = container,
+        shape = RoundedCornerShape(percent = 50),
+        modifier = Modifier.padding(top = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.GraphicEq,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(text = text, style = MaterialTheme.typography.labelMedium, color = content)
+        }
+    }
 }

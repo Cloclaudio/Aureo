@@ -49,18 +49,28 @@ Le moteur audio est volontairement isolé derrière la `MediaSession` : les mote
 ## Feuille de route bit-perfect
 
 L'audio Android impose par défaut un rééchantillonnage à 48 kHz (AudioFlinger). Deux chemins
-pour le contourner, prévus en phases :
+pour le contourner :
 
-- **Phase 2 — API native Android 14+** : `AudioManager.setPreferredMixerAttributes()` en
-  `MIXER_BEHAVIOR_BIT_PERFECT` pour sortir à la fréquence native du fichier vers un DAC USB,
-  sans root. Dépend du HAL constructeur (repli automatique sur le moteur MVP sinon).
+- **Phase 2 — API native Android 14+ ✅ implémentée** : `AudioManager.setPreferredMixerAttributes()`
+  en `MIXER_BEHAVIOR_BIT_PERFECT`. Quand un DAC USB est branché, la lecture est sortie à la
+  **fréquence native du fichier** (pas de SRC), sans root. Voir
+  [`playback/bitperfect/`](app/src/main/java/com/aureo/player/playback/bitperfect/) :
+  - `BitPerfectController` — détection du DAC USB, requête des attributs bit-perfect supportés,
+    application/retrait des `setPreferredMixerAttributes`, état exposé à l'UI (`StateFlow`).
+  - `BitPerfectAudioSink` (`ForwardingAudioSink`) — pose les attributs au moment exact du
+    `configure()`, juste avant la création de l'`AudioTrack`.
+  - Routage de la sortie vers le DAC via `ExoPlayer.setPreferredAudioDevice`.
+  - Repli silencieux sur la sortie standard si indisponible (OS < 14, pas de DAC, ou pas de
+    mode bit-perfect pour la fréquence). Badge d'état dans l'écran « lecture en cours ».
 - **Phase 3 — Driver USB UAC 2.0 (NDK)** : transferts isochrones via `usbdevfs`, contournant
   AudioFlinger et le driver noyau. Bit-perfect universel + **DSD natif / DoP**.
 
-Le vrai bit-perfect et le DSD natif nécessitent un **DAC USB externe** et un **appareil
-physique** — non testables en émulateur.
+> ⚠️ Le mode bit-perfect natif dépend du HAL constructeur (surtout Pixels/flagships récents) et
+> nécessite un **DAC USB externe** + un **appareil physique** — non testable en émulateur. À
+> valider sur votre matériel via le badge « BIT-PERFECT · X kHz / Y bit » de l'écran de lecture.
 
 ## Statut
 
-Phase 1 (MVP) — échafaudage complet. À valider sur appareil : navigation, lecture des 4 formats,
-pochette, contrôles notification.
+- **Phase 1 (MVP)** — navigation dossiers, lecture mp3/flac/wav/ogg, pochette, contrôles. ✅
+- **Phase 2 (bit-perfect natif Android 14+)** — implémentée ; à valider sur appareil + DAC USB.
+- **Phase 3 (driver USB / DSD)** — à venir.

@@ -27,6 +27,7 @@ import com.aureo.player.data.BrowserEntry
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.FormatReader
 import com.aureo.player.playback.MediaItemFactory
+import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.ui.browser.BrowserScreen
 import com.aureo.player.ui.browser.BrowserViewModel
 import com.aureo.player.ui.components.MiniPlayer
@@ -39,6 +40,7 @@ import kotlinx.coroutines.delay
 fun MainScreen(
     root: RootConfig,
     controller: MediaController?,
+    bitPerfectStatus: BitPerfectStatus,
     onChangeRoot: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -126,6 +128,7 @@ fun MainScreen(
         NowPlayingScreen(
             ui = playerState,
             formatLabel = formatLabel,
+            bitPerfectStatus = bitPerfectStatus,
             positionMs = positionMs,
             onSeek = { controller?.seekTo(it) },
             onPlayPause = { controller?.togglePlay() },

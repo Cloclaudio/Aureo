@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- Required to set preferred bit-perfect mixer attributes (Phase 2, Android 14+). -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <!--
       Reading audio metadata for the "direct folder" (java.io.File) browsing mode.
       SAF browsing does NOT need these — it works through persisted tree URIs.
