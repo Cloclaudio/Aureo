@@ -22,6 +22,8 @@ data class PlayerUiState(
     val durationMs: Long = 0L,
     val mediaId: String? = null,
     val playbackUri: Uri? = null,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val shuffle: Boolean = false,
 ) {
     // ByteArray in a data class needs value-based equals/hashCode to avoid churn.
     override fun equals(other: Any?): Boolean {
@@ -34,6 +36,8 @@ data class PlayerUiState(
             album == other.album &&
             durationMs == other.durationMs &&
             mediaId == other.mediaId &&
+            repeatMode == other.repeatMode &&
+            shuffle == other.shuffle &&
             artworkUri == other.artworkUri &&
             artworkData.contentEquals(other.artworkData)
     }
@@ -72,6 +76,8 @@ fun rememberPlayerUiState(player: Player?): State<PlayerUiState> {
                 durationMs = player.duration.takeIf { it > 0 } ?: 0L,
                 mediaId = player.currentMediaItem?.mediaId,
                 playbackUri = player.currentMediaItem?.localConfiguration?.uri,
+                repeatMode = player.repeatMode,
+                shuffle = player.shuffleModeEnabled,
             )
         }
 

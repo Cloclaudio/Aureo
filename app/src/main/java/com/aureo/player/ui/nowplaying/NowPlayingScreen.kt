@@ -16,6 +16,9 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.Player
 import com.aureo.player.playback.bitperfect.BitPerfectMode
 import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.ui.components.Artwork
@@ -53,6 +57,8 @@ fun NowPlayingScreen(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onCollapse: () -> Unit,
 ) {
     // Full-screen overlay that also intercepts the system back button.
@@ -155,26 +161,47 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onPrevious, modifier = Modifier.size(64.dp)) {
+                    val active = MaterialTheme.colorScheme.primary
+                    val idle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+
+                    IconButton(onClick = onToggleShuffle) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = "Aléatoire",
+                            tint = if (ui.shuffle) active else idle,
+                        )
+                    }
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
                         Icon(
                             Icons.Filled.SkipPrevious,
                             contentDescription = "Précédent",
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(38.dp),
                         )
                     }
                     IconButton(onClick = onPlayPause, modifier = Modifier.size(80.dp)) {
                         Icon(
                             imageVector = if (ui.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (ui.isPlaying) "Pause" else "Lecture",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = active,
                             modifier = Modifier.size(64.dp),
                         )
                     }
-                    IconButton(onClick = onNext, modifier = Modifier.size(64.dp)) {
+                    IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
                         Icon(
                             Icons.Filled.SkipNext,
                             contentDescription = "Suivant",
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(38.dp),
+                        )
+                    }
+                    IconButton(onClick = onToggleRepeat) {
+                        Icon(
+                            imageVector = if (ui.repeatMode == Player.REPEAT_MODE_ONE) {
+                                Icons.Filled.RepeatOne
+                            } else {
+                                Icons.Filled.Repeat
+                            },
+                            contentDescription = "Répéter",
+                            tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) idle else active,
                         )
                     }
                 }

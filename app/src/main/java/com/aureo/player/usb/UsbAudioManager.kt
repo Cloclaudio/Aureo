@@ -10,9 +10,14 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Build
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /** State of USB DAC discovery, surfaced to the UI (foundation for the native driver). */
 sealed interface UsbAudioState {
@@ -44,15 +49,18 @@ class UsbAudioManager(context: Context) {
     val state: StateFlow<UsbAudioState> = _state.asStateFlow()
 
     private var permissionReceiver: BroadcastReceiver? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Scans for a USB audio device and updates [state]. */
+    /** Scans for a USB audio device and updates [state]. Descriptor I/O runs off the main thread. */
     fun refresh() {
         val manager = usbManager ?: return
-        val device = manager.deviceList.values.firstOrNull(::hasAudioInterface)
-        _state.value = when {
-            device == null -> UsbAudioState.NoDevice
-            !manager.hasPermission(device) -> UsbAudioState.PermissionRequired(device.deviceLabel())
-            else -> UsbAudioState.Ready(device.deviceLabel(), readCapabilities(manager, device))
+        scope.launch {
+            val device = manager.deviceList.values.firstOrNull(::hasAudioInterface)
+            _state.value = when {
+                device == null -> UsbAudioState.NoDevice
+                !manager.hasPermission(device) -> UsbAudioState.PermissionRequired(device.deviceLabel())
+                else -> UsbAudioState.Ready(device.deviceLabel(), readCapabilities(manager, device))
+            }
         }
     }
 
@@ -87,6 +95,7 @@ class UsbAudioManager(context: Context) {
     fun release() {
         permissionReceiver?.let { runCatching { appContext.unregisterReceiver(it) } }
         permissionReceiver = null
+        scope.cancel()
     }
 
     private fun readCapabilities(manager: UsbManager, device: UsbDevice): UsbAudioCapabilities {

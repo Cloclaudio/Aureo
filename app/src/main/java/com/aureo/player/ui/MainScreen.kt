@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.aureo.player.data.BrowserEntry
 import com.aureo.player.data.RootConfig
@@ -150,6 +151,8 @@ fun MainScreen(
             onPlayPause = { controller?.togglePlay() },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPreviousMediaItem() },
+            onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
+            onToggleRepeat = { controller?.let { it.repeatMode = nextRepeatMode(it.repeatMode) } },
             onCollapse = { showNowPlaying = false },
         )
     }
@@ -180,4 +183,11 @@ fun MainScreen(
 
 private fun MediaController.togglePlay() {
     if (isPlaying) pause() else play()
+}
+
+/** Cycle OFF → ALL → ONE → OFF. */
+private fun nextRepeatMode(current: Int): Int = when (current) {
+    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+    else -> Player.REPEAT_MODE_OFF
 }

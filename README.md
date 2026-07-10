@@ -15,8 +15,9 @@ Ce dépôt contient la **Phase 1 (MVP)** ; les phases bit-perfect et DSD sont d�
   `cover.jpg` / `folder.jpg` du dossier.
 - 🔒 **Lecture en arrière-plan** — `MediaSessionService`, contrôles notification / écran
   verrouillé, gestion du focus audio et du débranchement du casque.
-- 🎚️ **Badge de format** — extension / fréquence d'échantillonnage / profondeur de bits du
-  morceau en cours (utile pour vérifier plus tard la sortie bit-perfect).
+- 🎚️ **Badge de format** — extension / fréquence / profondeur de bits du morceau en cours ;
+  pour le DSD, lecture directe de l'en-tête (`DSF · DSD64 · DoP · 176.4 kHz · 24 bit`).
+- 🔁 **Répétition** (off / all / one) et **aléatoire** depuis l'écran de lecture.
 - 🎵 **DSD** (`.dsf`, `.dff`) : lecture via **DoP** (DSD-over-PCM) à travers le chemin
   bit-perfect (voir Phase 3 ci-dessous).
 
