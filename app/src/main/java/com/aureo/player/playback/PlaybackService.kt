@@ -28,9 +28,14 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        val bitPerfect = (application as AureoApplication).bitPerfectController
+        val app = application as AureoApplication
+        val renderersFactory = BitPerfectRenderersFactory(
+            this,
+            app.bitPerfectController,
+            app.usbAudioEngine,
+        ) { app.outputRoute.value }
 
-        val player = ExoPlayer.Builder(this, BitPerfectRenderersFactory(this, bitPerfect))
+        val player = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this, DsdExtractorsFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -42,7 +47,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
-        bitPerfect.attach { device -> player.setPreferredAudioDevice(device) }
+        app.bitPerfectController.attach { device -> player.setPreferredAudioDevice(device) }
         mediaSession = MediaSession.Builder(this, player).build()
     }
 

@@ -28,6 +28,7 @@ import com.aureo.player.data.BrowserEntry
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.FormatReader
 import com.aureo.player.playback.MediaItemFactory
+import com.aureo.player.playback.OutputRoute
 import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.ui.browser.BrowserScreen
 import com.aureo.player.ui.browser.BrowserViewModel
@@ -48,6 +49,8 @@ fun MainScreen(
     bitPerfectStatus: BitPerfectStatus,
     usbState: UsbAudioState,
     usbNativeAvailable: Boolean,
+    outputRoute: OutputRoute,
+    onSetOutputRoute: (OutputRoute) -> Unit,
     onRequestUsbPermission: () -> Unit,
     onProbeUsb: suspend () -> UsbProbeResult,
     onChangeRoot: () -> Unit,
@@ -155,8 +158,10 @@ fun MainScreen(
         UsbOutputDialog(
             state = usbState,
             nativeAvailable = usbNativeAvailable,
+            route = outputRoute,
             probing = usbProbing,
             probeResult = usbProbeResult,
+            onSetRoute = onSetOutputRoute,
             onRequestPermission = onRequestUsbPermission,
             onProbe = {
                 scope.launch {

@@ -7,10 +7,19 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbManager
 import android.os.Build
+import com.aureo.player.data.AppPreferences
+import com.aureo.player.playback.OutputRoute
 import com.aureo.player.playback.PlaybackConnection
 import com.aureo.player.playback.bitperfect.BitPerfectController
 import com.aureo.player.usb.UsbAudioEngine
 import com.aureo.player.usb.UsbAudioManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Process-wide singletons shared between the playback service and the UI:
@@ -31,6 +40,17 @@ class AureoApplication : Application() {
     lateinit var usbAudioEngine: UsbAudioEngine
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var preferences: AppPreferences
+
+    private val _outputRoute = MutableStateFlow(OutputRoute.AUTO)
+    /** Currently selected output route, read synchronously by the audio sink. */
+    val outputRoute: StateFlow<OutputRoute> = _outputRoute.asStateFlow()
+
+    fun setOutputRoute(route: OutputRoute) {
+        appScope.launch { preferences.setOutputRoute(route) }
+    }
+
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -48,6 +68,9 @@ class AureoApplication : Application() {
         usbAudioEngine = UsbAudioEngine(usbAudioManager)
         registerUsbReceiver()
         usbAudioManager.refresh()
+
+        preferences = AppPreferences(this)
+        appScope.launch { preferences.outputRoute.collect { _outputRoute.value = it } }
 
         playbackConnection = PlaybackConnection(this)
         playbackConnection.connect()

@@ -52,6 +52,7 @@ fun AureoApp(connection: PlaybackConnection) {
     val application = remember(context) { context.applicationContext as AureoApplication }
     val bitPerfectStatus by application.bitPerfectController.status.collectAsStateWithLifecycle()
     val usbState by application.usbAudioManager.state.collectAsStateWithLifecycle()
+    val outputRoute by application.outputRoute.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { application.usbAudioManager.refresh() }
 
     // Ask for the notification permission so the playback notification is visible (Android 13+).
@@ -95,6 +96,8 @@ fun AureoApp(connection: PlaybackConnection) {
                 bitPerfectStatus = bitPerfectStatus,
                 usbState = usbState,
                 usbNativeAvailable = application.usbAudioEngine.nativeAvailable,
+                outputRoute = outputRoute,
+                onSetOutputRoute = { application.setOutputRoute(it) },
                 onRequestUsbPermission = { application.usbAudioManager.requestPermission() },
                 onProbeUsb = { application.usbAudioEngine.probe() },
                 onChangeRoot = { scope.launch { prefs.clearRoot() } },

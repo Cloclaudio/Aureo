@@ -82,8 +82,15 @@ pour le contourner :
     (attach/détach) et **dialogue « Sortie USB »** (icône USB de la barre) qui affiche le DAC,
     ses capacités (classe, débit/profondeur max, DoP), la demande de permission et un bouton
     **« Tester la sortie native »** (bring-up du chemin isochrone).
-  - `UsbAudioEngine` — enveloppe cycle de vie (`UsbAudioManager` + `NativeUsbAudio`) avec
-    `probe()` pour valider le chemin natif sur un vrai DAC.
+  - `UsbAudioEngine` — enveloppe cycle de vie (`UsbAudioManager` + `NativeUsbAudio`) : `probe()`
+    (bring-up) et `openStream()` (flux isochrone pour la lecture).
+  - `UsbAudioSink` (`ForwardingAudioSink`) — **commutation du moteur derrière la `MediaSession`** :
+    quand la route « USB natif » est choisie et qu'un flux s'ouvre, le PCM/DoP décodé est redirigé
+    vers le driver natif au lieu de l'`AudioTrack` ; sinon repli transparent sur le chemin
+    bit-perfect/standard. Chaîne : `UsbAudioSink → BitPerfectAudioSink → DefaultAudioSink`.
+  - **Sélecteur de route** (dialogue « Sortie USB ») : *Auto (Android / bit-perfect)* ou
+    *USB natif*, persisté (`DataStore`). « USB natif » n'est activable que si la lib native est
+    compilée.
   - `NativeUsbAudio` — pont JNI chargé en sécurité (`isAvailable` faux si la lib n'est pas
     compilée → repli automatique).
   - `cpp/usb_uac.cpp` + `CMakeLists.txt` — **squelette** du driver isochrone (ioctls usbdevfs :

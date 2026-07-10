@@ -14,13 +14,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.aureo.player.playback.OutputRoute
 import com.aureo.player.usb.UacVersion
 import com.aureo.player.usb.UsbAudioCapabilities
 import com.aureo.player.usb.UsbAudioState
@@ -31,8 +34,10 @@ import java.util.Locale
 fun UsbOutputDialog(
     state: UsbAudioState,
     nativeAvailable: Boolean,
+    route: OutputRoute,
     probing: Boolean,
     probeResult: UsbProbeResult?,
+    onSetRoute: (OutputRoute) -> Unit,
     onRequestPermission: () -> Unit,
     onProbe: () -> Unit,
     onDismiss: () -> Unit,
@@ -44,6 +49,7 @@ fun UsbOutputDialog(
         title = { Text("Sortie USB") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RouteSelector(route, nativeAvailable, onSetRoute)
                 when (state) {
                     is UsbAudioState.NoDevice ->
                         Text("Aucun DAC USB détecté. Branchez un DAC en USB-C.")
@@ -121,6 +127,46 @@ private fun NativeTest(
                 modifier = Modifier.padding(10.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun RouteSelector(
+    route: OutputRoute,
+    nativeAvailable: Boolean,
+    onSetRoute: (OutputRoute) -> Unit,
+) {
+    Column {
+        RouteOption(
+            selected = route == OutputRoute.AUTO,
+            title = "Auto (Android / bit-perfect)",
+            enabled = true,
+            onClick = { onSetRoute(OutputRoute.AUTO) },
+        )
+        RouteOption(
+            selected = route == OutputRoute.USB_NATIVE,
+            title = "USB natif (driver isochrone)",
+            enabled = nativeAvailable,
+            onClick = { onSetRoute(OutputRoute.USB_NATIVE) },
+        )
+    }
+}
+
+@Composable
+private fun RouteOption(
+    selected: Boolean,
+    title: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+        )
     }
 }
 

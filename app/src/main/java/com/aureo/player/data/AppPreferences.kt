@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.aureo.player.playback.OutputRoute
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,6 +22,7 @@ class AppPreferences(private val context: Context) {
 
     private val keyRootUri = stringPreferencesKey("root_uri")
     private val keyRootDirect = booleanPreferencesKey("root_direct")
+    private val keyOutputRoute = stringPreferencesKey("output_route")
 
     val root: Flow<RootConfig?> = context.dataStore.data.map { prefs ->
         val uri = prefs[keyRootUri]?.let(Uri::parse) ?: return@map null
@@ -39,5 +41,16 @@ class AppPreferences(private val context: Context) {
             prefs.remove(keyRootUri)
             prefs.remove(keyRootDirect)
         }
+    }
+
+    val outputRoute: Flow<OutputRoute> = context.dataStore.data.map { prefs ->
+        when (prefs[keyOutputRoute]) {
+            OutputRoute.USB_NATIVE.name -> OutputRoute.USB_NATIVE
+            else -> OutputRoute.AUTO
+        }
+    }
+
+    suspend fun setOutputRoute(route: OutputRoute) {
+        context.dataStore.edit { prefs -> prefs[keyOutputRoute] = route.name }
     }
 }
