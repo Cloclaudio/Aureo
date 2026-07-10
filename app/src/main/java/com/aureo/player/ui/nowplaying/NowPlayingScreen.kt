@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
@@ -59,6 +60,7 @@ fun NowPlayingScreen(
     onPrevious: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
+    onShowQueue: () -> Unit,
     onCollapse: () -> Unit,
 ) {
     // Full-screen overlay that also intercepts the system back button.
@@ -84,7 +86,9 @@ fun NowPlayingScreen(
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                     )
-                    IconButton(onClick = {}, enabled = false) {}
+                    IconButton(onClick = onShowQueue) {
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "File d'attente")
+                    }
                 }
 
                 Box(

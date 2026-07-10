@@ -1,10 +1,15 @@
 package com.aureo.player.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +32,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.aureo.player.data.BrowserEntry
 import com.aureo.player.data.RootConfig
+import com.aureo.player.data.SortOrder
 import com.aureo.player.playback.FormatReader
 import com.aureo.player.playback.MediaItemFactory
 import com.aureo.player.playback.OutputRoute
@@ -36,6 +42,8 @@ import com.aureo.player.ui.browser.BrowserViewModel
 import com.aureo.player.ui.components.MiniPlayer
 import com.aureo.player.ui.components.rememberPlayerUiState
 import com.aureo.player.ui.nowplaying.NowPlayingScreen
+import com.aureo.player.ui.queue.QueueScreen
+import com.aureo.player.ui.queue.rememberQueueState
 import com.aureo.player.ui.usb.UsbOutputDialog
 import com.aureo.player.usb.UsbAudioState
 import com.aureo.player.usb.UsbProbeResult
@@ -62,11 +70,14 @@ fun MainScreen(
     LaunchedEffect(root) { browserVm.setRoot(root.uri, root.direct) }
 
     val playerState by rememberPlayerUiState(controller)
+    val queueState by rememberQueueState(controller)
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
 
     var showUsb by rememberSaveable { mutableStateOf(false) }
     var usbProbing by remember { mutableStateOf(false) }
     var usbProbeResult by remember { mutableStateOf<UsbProbeResult?>(null) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
 
     // Format badge (sample rate / bit depth) for the current track.
     var formatLabel by remember { mutableStateOf<String?>(null) }
@@ -108,6 +119,27 @@ fun MainScreen(
             TopAppBar(
                 title = { Text("Aureo") },
                 actions = {
+                    Box {
+                        IconButton(onClick = { sortMenuOpen = true }) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = "Trier")
+                        }
+                        DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                            SortOrder.entries.forEach { order ->
+                                DropdownMenuItem(
+                                    text = { Text(order.label) },
+                                    onClick = {
+                                        browserVm.setSortOrder(order)
+                                        sortMenuOpen = false
+                                    },
+                                    trailingIcon = {
+                                        if (order == browserVm.state.sortOrder) {
+                                            Icon(Icons.Filled.Check, contentDescription = null)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
                     IconButton(onClick = { showUsb = true }) {
                         Icon(Icons.Filled.Usb, contentDescription = "Sortie USB")
                     }
@@ -153,7 +185,22 @@ fun MainScreen(
             onPrevious = { controller?.seekToPreviousMediaItem() },
             onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
             onToggleRepeat = { controller?.let { it.repeatMode = nextRepeatMode(it.repeatMode) } },
+            onShowQueue = { showQueue = true },
             onCollapse = { showNowPlaying = false },
+        )
+    }
+
+    if (showQueue) {
+        QueueScreen(
+            queue = queueState,
+            onPlay = { index -> controller?.seekTo(index, 0L) },
+            onRemove = { index -> controller?.removeMediaItem(index) },
+            onMoveUp = { index -> if (index > 0) controller?.moveMediaItem(index, index - 1) },
+            onMoveDown = { index ->
+                controller?.let { if (index < it.mediaItemCount - 1) it.moveMediaItem(index, index + 1) }
+            },
+            onClear = { controller?.clearMediaItems() },
+            onDismiss = { showQueue = false },
         )
     }
 

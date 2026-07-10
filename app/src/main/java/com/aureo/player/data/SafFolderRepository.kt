@@ -35,10 +35,14 @@ class SafFolderRepository(private val context: Context) : FolderRepository {
     private fun DocumentFile.toEntry(): BrowserEntry? {
         val entryName = name ?: return null
         return when {
-            isDirectory -> BrowserEntry(entryName, uri, isDirectory = true)
+            isDirectory -> BrowserEntry(entryName, uri, isDirectory = true, lastModified = lastModified())
             isFile -> {
                 val ext = entryName.substringAfterLast('.', "")
-                if (AudioFormats.isAudio(ext)) BrowserEntry(entryName, uri, false, ext) else null
+                if (AudioFormats.isAudio(ext)) {
+                    BrowserEntry(entryName, uri, false, ext, lastModified())
+                } else {
+                    null
+                }
             }
             else -> null
         }

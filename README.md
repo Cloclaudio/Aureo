@@ -18,6 +18,9 @@ Ce dépôt contient la **Phase 1 (MVP)** ; les phases bit-perfect et DSD sont d�
 - 🎚️ **Badge de format** — extension / fréquence / profondeur de bits du morceau en cours ;
   pour le DSD, lecture directe de l'en-tête (`DSF · DSD64 · DoP · 176.4 kHz · 24 bit`).
 - 🔁 **Répétition** (off / all / one) et **aléatoire** depuis l'écran de lecture.
+- 🗂️ **Tri** du navigateur (nom A→Z / Z→A, plus récents / plus anciens), persisté.
+- 📜 **File d'attente** : voir la file, sauter à un morceau, réordonner (monter/descendre),
+  retirer un élément, vider la file.
 - 🎵 **DSD** (`.dsf`, `.dff`) : lecture via **DoP** (DSD-over-PCM) à travers le chemin
   bit-perfect (voir Phase 3 ci-dessous).
 

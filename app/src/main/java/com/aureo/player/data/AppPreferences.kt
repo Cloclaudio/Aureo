@@ -23,6 +23,7 @@ class AppPreferences(private val context: Context) {
     private val keyRootUri = stringPreferencesKey("root_uri")
     private val keyRootDirect = booleanPreferencesKey("root_direct")
     private val keyOutputRoute = stringPreferencesKey("output_route")
+    private val keySortOrder = stringPreferencesKey("sort_order")
 
     val root: Flow<RootConfig?> = context.dataStore.data.map { prefs ->
         val uri = prefs[keyRootUri]?.let(Uri::parse) ?: return@map null
@@ -52,5 +53,14 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setOutputRoute(route: OutputRoute) {
         context.dataStore.edit { prefs -> prefs[keyOutputRoute] = route.name }
+    }
+
+    val sortOrder: Flow<SortOrder> = context.dataStore.data.map { prefs ->
+        prefs[keySortOrder]?.let { name -> runCatching { SortOrder.valueOf(name) }.getOrNull() }
+            ?: SortOrder.NAME_ASC
+    }
+
+    suspend fun setSortOrder(order: SortOrder) {
+        context.dataStore.edit { prefs -> prefs[keySortOrder] = order.name }
     }
 }

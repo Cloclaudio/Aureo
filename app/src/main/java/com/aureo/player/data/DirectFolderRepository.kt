@@ -18,9 +18,10 @@ class DirectFolderRepository(@Suppress("unused") private val context: Context) :
         val children = dir.listFiles() ?: return@withContext emptyList()
         children.mapNotNull { file ->
             when {
-                file.isDirectory -> BrowserEntry(file.name, file.toUri(), isDirectory = true)
+                file.isDirectory ->
+                    BrowserEntry(file.name, file.toUri(), isDirectory = true, lastModified = file.lastModified())
                 file.isFile && AudioFormats.isAudio(file.extension) ->
-                    BrowserEntry(file.name, file.toUri(), false, file.extension)
+                    BrowserEntry(file.name, file.toUri(), false, file.extension, file.lastModified())
                 else -> null
             }
         }.sortedWith(browserEntryComparator)
