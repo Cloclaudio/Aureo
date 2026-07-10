@@ -49,8 +49,10 @@ fun AureoApp(connection: PlaybackConnection) {
     val scope = rememberCoroutineScope()
     val controller by connection.controller.collectAsStateWithLifecycle()
 
-    val bitPerfect = remember(context) { (context.applicationContext as AureoApplication).bitPerfectController }
-    val bitPerfectStatus by bitPerfect.status.collectAsStateWithLifecycle()
+    val application = remember(context) { context.applicationContext as AureoApplication }
+    val bitPerfectStatus by application.bitPerfectController.status.collectAsStateWithLifecycle()
+    val usbState by application.usbAudioManager.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { application.usbAudioManager.refresh() }
 
     // Ask for the notification permission so the playback notification is visible (Android 13+).
     val notifPermission = rememberLauncherForActivityResult(
@@ -91,6 +93,10 @@ fun AureoApp(connection: PlaybackConnection) {
                 root = currentRoot,
                 controller = controller,
                 bitPerfectStatus = bitPerfectStatus,
+                usbState = usbState,
+                usbNativeAvailable = application.usbAudioEngine.nativeAvailable,
+                onRequestUsbPermission = { application.usbAudioManager.requestPermission() },
+                onProbeUsb = { application.usbAudioEngine.probe() },
                 onChangeRoot = { scope.launch { prefs.clearRoot() } },
             )
         }

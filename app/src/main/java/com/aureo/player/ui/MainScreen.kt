@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +34,11 @@ import com.aureo.player.ui.browser.BrowserViewModel
 import com.aureo.player.ui.components.MiniPlayer
 import com.aureo.player.ui.components.rememberPlayerUiState
 import com.aureo.player.ui.nowplaying.NowPlayingScreen
+import com.aureo.player.ui.usb.UsbOutputDialog
+import com.aureo.player.usb.UsbAudioState
+import com.aureo.player.usb.UsbProbeResult
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,14 +46,23 @@ fun MainScreen(
     root: RootConfig,
     controller: MediaController?,
     bitPerfectStatus: BitPerfectStatus,
+    usbState: UsbAudioState,
+    usbNativeAvailable: Boolean,
+    onRequestUsbPermission: () -> Unit,
+    onProbeUsb: suspend () -> UsbProbeResult,
     onChangeRoot: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val browserVm: BrowserViewModel = viewModel()
     LaunchedEffect(root) { browserVm.setRoot(root.uri, root.direct) }
 
     val playerState by rememberPlayerUiState(controller)
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+
+    var showUsb by rememberSaveable { mutableStateOf(false) }
+    var usbProbing by remember { mutableStateOf(false) }
+    var usbProbeResult by remember { mutableStateOf<UsbProbeResult?>(null) }
 
     // Format badge (sample rate / bit depth) for the current track.
     var formatLabel by remember { mutableStateOf<String?>(null) }
@@ -89,6 +104,9 @@ fun MainScreen(
             TopAppBar(
                 title = { Text("Aureo") },
                 actions = {
+                    IconButton(onClick = { showUsb = true }) {
+                        Icon(Icons.Filled.Usb, contentDescription = "Sortie USB")
+                    }
                     IconButton(onClick = onChangeRoot) {
                         Icon(Icons.Filled.CreateNewFolder, contentDescription = "Changer de dossier")
                     }
@@ -130,6 +148,27 @@ fun MainScreen(
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPreviousMediaItem() },
             onCollapse = { showNowPlaying = false },
+        )
+    }
+
+    if (showUsb) {
+        UsbOutputDialog(
+            state = usbState,
+            nativeAvailable = usbNativeAvailable,
+            probing = usbProbing,
+            probeResult = usbProbeResult,
+            onRequestPermission = onRequestUsbPermission,
+            onProbe = {
+                scope.launch {
+                    usbProbing = true
+                    usbProbeResult = try {
+                        onProbeUsb()
+                    } finally {
+                        usbProbing = false
+                    }
+                }
+            },
+            onDismiss = { showUsb = false },
         )
     }
 }

@@ -1,12 +1,21 @@
 package com.aureo.player
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbManager
+import android.os.Build
 import com.aureo.player.playback.PlaybackConnection
 import com.aureo.player.playback.bitperfect.BitPerfectController
+import com.aureo.player.usb.UsbAudioEngine
+import com.aureo.player.usb.UsbAudioManager
 
 /**
- * Process-wide singletons: the [PlaybackConnection] (binds to the playback service) and the
- * [BitPerfectController] (Phase 2 native bit-perfect state), both shared between the service and UI.
+ * Process-wide singletons shared between the playback service and the UI:
+ * the [PlaybackConnection], the [BitPerfectController] (Phase 2) and the USB audio
+ * layer (Phase 3 step 2: discovery + native engine).
  */
 class AureoApplication : Application() {
 
@@ -16,10 +25,44 @@ class AureoApplication : Application() {
     lateinit var bitPerfectController: BitPerfectController
         private set
 
+    lateinit var usbAudioManager: UsbAudioManager
+        private set
+
+    lateinit var usbAudioEngine: UsbAudioEngine
+        private set
+
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                UsbManager.ACTION_USB_DEVICE_ATTACHED,
+                UsbManager.ACTION_USB_DEVICE_DETACHED,
+                -> usbAudioManager.refresh()
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         bitPerfectController = BitPerfectController(this)
+        usbAudioManager = UsbAudioManager(this)
+        usbAudioEngine = UsbAudioEngine(usbAudioManager)
+        registerUsbReceiver()
+        usbAudioManager.refresh()
+
         playbackConnection = PlaybackConnection(this)
         playbackConnection.connect()
+    }
+
+    private fun registerUsbReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(usbReceiver, filter)
+        }
     }
 }

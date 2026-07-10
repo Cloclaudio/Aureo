@@ -78,7 +78,12 @@ pour le contourner :
   - `UsbAudioClass` — parsing des descripteurs UAC (interfaces, alt settings, formats, débits,
     endpoints isochrones). Couvert par tests unitaires.
   - `UsbAudioManager` — découverte du DAC via `UsbManager`, flux de permission, réclamation
-    d'interface, exposition des capacités (`StateFlow`).
+    d'interface, exposition des capacités (`StateFlow`). Câblé dans l'app : détection à chaud
+    (attach/détach) et **dialogue « Sortie USB »** (icône USB de la barre) qui affiche le DAC,
+    ses capacités (classe, débit/profondeur max, DoP), la demande de permission et un bouton
+    **« Tester la sortie native »** (bring-up du chemin isochrone).
+  - `UsbAudioEngine` — enveloppe cycle de vie (`UsbAudioManager` + `NativeUsbAudio`) avec
+    `probe()` pour valider le chemin natif sur un vrai DAC.
   - `NativeUsbAudio` — pont JNI chargé en sécurité (`isAvailable` faux si la lib n'est pas
     compilée → repli automatique).
   - `cpp/usb_uac.cpp` + `CMakeLists.txt` — **squelette** du driver isochrone (ioctls usbdevfs :
