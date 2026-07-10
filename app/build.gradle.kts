@@ -42,6 +42,22 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // Phase 3 step-2 native USB Audio Class driver. Off by default so the standard build needs
+    // no NDK; enable with:  ./gradlew assembleDebug -PenableNativeUsb
+    if (project.hasProperty("enableNativeUsb")) {
+        defaultConfig {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
+        }
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
 }
 
 dependencies {

@@ -72,8 +72,23 @@ pour le contourner :
   - `DsdExtractor` (+ `DsdExtractorsFactory`) — extracteur Media3 qui sort le DoP au débit
     natif (DSD/16, ex. DSD64 → 176.4 kHz), branché dans ExoPlayer.
   - Couvert par des tests unitaires (`app/src/test/.../dsd/`).
-- **Phase 3 — étape 2 (à venir)** : driver USB UAC 2.0 (NDK), transferts isochrones via
-  `usbdevfs`, pour le bit-perfect universel + **DSD natif** (au-delà du DoP).
+- **Phase 3 — étape 2 (fondations posées 🚧)** : driver USB UAC 2.0 (NDK), transferts isochrones
+  via `usbdevfs`, pour le bit-perfect universel + **DSD natif** (au-delà du DoP). Voir
+  [`usb/`](app/src/main/java/com/aureo/player/usb/) et [`cpp/`](app/src/main/cpp/) :
+  - `UsbAudioClass` — parsing des descripteurs UAC (interfaces, alt settings, formats, débits,
+    endpoints isochrones). Couvert par tests unitaires.
+  - `UsbAudioManager` — découverte du DAC via `UsbManager`, flux de permission, réclamation
+    d'interface, exposition des capacités (`StateFlow`).
+  - `NativeUsbAudio` — pont JNI chargé en sécurité (`isAvailable` faux si la lib n'est pas
+    compilée → repli automatique).
+  - `cpp/usb_uac.cpp` + `CMakeLists.txt` — **squelette** du driver isochrone (ioctls usbdevfs :
+    `SETINTERFACE`, `SUBMITURB`/`REAPURB` en `URB_TYPE_ISO`). Reste à faire sur appareil : anneau
+    de URBs multi-tampon, reaping asynchrone, endpoint de feedback, récupération XRUN.
+
+  Le module natif est **désactivé par défaut** (build standard sans NDK). Pour l'activer :
+  ```bash
+  ./gradlew assembleDebug -PenableNativeUsb
+  ```
 
 > ⚠️ **À valider sur matériel.** Le bit-perfect natif dépend du HAL constructeur (Pixels/flagships
 > récents) et nécessite un **DAC USB + appareil physique**. Pour le DSD/DoP, le DAC doit être
@@ -85,4 +100,6 @@ pour le contourner :
 - **Phase 1 (MVP)** — navigation, lecture mp3/flac/wav/ogg, pochette, contrôles. ✅
 - **Phase 2 (bit-perfect natif Android 14+)** — implémentée ; à valider sur appareil + DAC USB.
 - **Phase 3 (DSD → DoP)** — cœur DSD + extracteur Media3 + tests. ✅ ; sortie audible à valider
-  sur DAC DoP. Driver USB natif (DSD natif) : à venir.
+  sur DAC DoP.
+- **Phase 3 étape 2 (driver USB natif)** — fondations : couche UAC (parsing/découverte/permission)
+  + pont JNI + squelette natif isochrone (flag `-PenableNativeUsb`). 🚧 À compléter sur matériel.

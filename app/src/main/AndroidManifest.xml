@@ -12,6 +12,12 @@
     <!-- Required to set preferred bit-perfect mixer attributes (Phase 2, Android 14+). -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- USB host access for the native USB DAC driver (Phase 3 step 2). Optional so the app
+         still installs on devices without USB host support. -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
     <!--
       Reading audio metadata for the "direct folder" (java.io.File) browsing mode.
       SAF browsing does NOT need these — it works through persisted tree URIs.
