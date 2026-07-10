@@ -5,9 +5,11 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aureo.player.AureoApplication
+import com.aureo.player.dsd.DsdExtractorsFactory
 import com.aureo.player.playback.bitperfect.BitPerfectRenderersFactory
 
 /**
@@ -29,6 +31,7 @@ class PlaybackService : MediaSessionService() {
         val bitPerfect = (application as AureoApplication).bitPerfectController
 
         val player = ExoPlayer.Builder(this, BitPerfectRenderersFactory(this, bitPerfect))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, DsdExtractorsFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

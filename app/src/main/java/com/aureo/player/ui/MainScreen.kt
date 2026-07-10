@@ -1,6 +1,5 @@
 package com.aureo.player.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -73,7 +72,8 @@ fun MainScreen(
 
     fun playFrom(entry: BrowserEntry) {
         val c = controller ?: return
-        val playable = browserVm.state.entries.filter { it.isPlayable }
+        // DSD is played via the DoP extractor, so include it in the queue alongside PCM formats.
+        val playable = browserVm.state.entries.filter { it.isAudio }
         if (playable.isEmpty()) return
         val startIndex = playable.indexOfFirst { it.uri == entry.uri }.coerceAtLeast(0)
         val items = playable.map { MediaItemFactory.from(it, browserVm.state.coverUri) }
@@ -111,12 +111,7 @@ fun MainScreen(
             onEntryClick = { entry ->
                 when {
                     entry.isDirectory -> browserVm.enter(entry)
-                    entry.isPlayable -> playFrom(entry)
-                    entry.isDsd -> Toast.makeText(
-                        context,
-                        "La lecture DSD arrive dans une prochaine version (phase bit-perfect).",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    entry.isAudio -> playFrom(entry)
                 }
             },
             onCrumbClick = { browserVm.navigateTo(it) },

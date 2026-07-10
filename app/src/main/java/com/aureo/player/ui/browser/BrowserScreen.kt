@@ -122,7 +122,7 @@ private fun EntryRow(entry: BrowserEntry, onClick: () -> Unit) {
             )
             if (!entry.isDirectory) {
                 Text(
-                    text = entry.extension.uppercase() + if (entry.isDsd) " · DSD (bientôt)" else "",
+                    text = entry.extension.uppercase() + if (entry.isDsd) " · DSD → DoP" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                 )

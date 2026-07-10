@@ -17,8 +17,8 @@ Ce dépôt contient la **Phase 1 (MVP)** ; les phases bit-perfect et DSD sont d�
   verrouillé, gestion du focus audio et du débranchement du casque.
 - 🎚️ **Badge de format** — extension / fréquence d'échantillonnage / profondeur de bits du
   morceau en cours (utile pour vérifier plus tard la sortie bit-perfect).
-- 🎵 Les fichiers **DSD** (`.dsf`, `.dff`) sont listés ; leur lecture arrive avec la phase
-  bit-perfect (un chemin DoP / DSD natif est nécessaire).
+- 🎵 **DSD** (`.dsf`, `.dff`) : lecture via **DoP** (DSD-over-PCM) à travers le chemin
+  bit-perfect (voir Phase 3 ci-dessous).
 
 ## Architecture
 
@@ -62,15 +62,27 @@ pour le contourner :
   - Routage de la sortie vers le DAC via `ExoPlayer.setPreferredAudioDevice`.
   - Repli silencieux sur la sortie standard si indisponible (OS < 14, pas de DAC, ou pas de
     mode bit-perfect pour la fréquence). Badge d'état dans l'écran « lecture en cours ».
-- **Phase 3 — Driver USB UAC 2.0 (NDK)** : transferts isochrones via `usbdevfs`, contournant
-  AudioFlinger et le driver noyau. Bit-perfect universel + **DSD natif / DoP**.
+- **Phase 3 — DSD via DoP ✅ implémentée (étape 1)** : lecture des `.dsf`/`.dff` en encapsulant
+  le flux DSD dans du PCM 24-bit (DoP) envoyé au DAC via le chemin bit-perfect de la Phase 2.
+  Voir [`dsd/`](app/src/main/java/com/aureo/player/dsd/) :
+  - `DsdHeader` — parsing des en-têtes DSF (little-endian) et DFF/DSDIFF (big-endian).
+  - `DsdData` — dé-entrelacement par canal (blocs DSF / octets DFF) et remise en ordre de bits
+    (DSF est LSB-first, DoP exige MSB-first).
+  - `DopPacker` — empaquetage DSD → PCM 24-bit avec marqueurs DoP alternés `0x05`/`0xFA`.
+  - `DsdExtractor` (+ `DsdExtractorsFactory`) — extracteur Media3 qui sort le DoP au débit
+    natif (DSD/16, ex. DSD64 → 176.4 kHz), branché dans ExoPlayer.
+  - Couvert par des tests unitaires (`app/src/test/.../dsd/`).
+- **Phase 3 — étape 2 (à venir)** : driver USB UAC 2.0 (NDK), transferts isochrones via
+  `usbdevfs`, pour le bit-perfect universel + **DSD natif** (au-delà du DoP).
 
-> ⚠️ Le mode bit-perfect natif dépend du HAL constructeur (surtout Pixels/flagships récents) et
-> nécessite un **DAC USB externe** + un **appareil physique** — non testable en émulateur. À
-> valider sur votre matériel via le badge « BIT-PERFECT · X kHz / Y bit » de l'écran de lecture.
+> ⚠️ **À valider sur matériel.** Le bit-perfect natif dépend du HAL constructeur (Pixels/flagships
+> récents) et nécessite un **DAC USB + appareil physique**. Pour le DSD/DoP, le DAC doit être
+> compatible DoP **et** recevoir le PCM 24-bit **sans altération** (chemin bit-perfect 24-bit) —
+> sinon les marqueurs DoP sont corrompus. Vérifiez via le badge de l'écran de lecture.
 
 ## Statut
 
-- **Phase 1 (MVP)** — navigation dossiers, lecture mp3/flac/wav/ogg, pochette, contrôles. ✅
+- **Phase 1 (MVP)** — navigation, lecture mp3/flac/wav/ogg, pochette, contrôles. ✅
 - **Phase 2 (bit-perfect natif Android 14+)** — implémentée ; à valider sur appareil + DAC USB.
-- **Phase 3 (driver USB / DSD)** — à venir.
+- **Phase 3 (DSD → DoP)** — cœur DSD + extracteur Media3 + tests. ✅ ; sortie audible à valider
+  sur DAC DoP. Driver USB natif (DSD natif) : à venir.
