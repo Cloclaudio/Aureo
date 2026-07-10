@@ -1,6 +1,8 @@
 package com.aureo.player.playback
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -47,6 +49,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        // Stable audio session id so the equalizer effect can bind to it.
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val sessionId = audioManager.generateAudioSessionId()
+        player.setAudioSessionId(sessionId)
+        app.equalizerController.attach(sessionId)
+
         app.bitPerfectController.attach { device -> player.setPreferredAudioDevice(device) }
         mediaSession = MediaSession.Builder(this, player).build()
     }
@@ -61,7 +69,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        (application as AureoApplication).bitPerfectController.release()
+        (application as AureoApplication).run {
+            bitPerfectController.release()
+            equalizerController.release()
+        }
         mediaSession?.run {
             player.release()
             release()

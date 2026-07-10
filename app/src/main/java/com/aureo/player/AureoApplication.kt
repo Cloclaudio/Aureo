@@ -11,6 +11,7 @@ import com.aureo.player.data.AppPreferences
 import com.aureo.player.playback.OutputRoute
 import com.aureo.player.playback.PlaybackConnection
 import com.aureo.player.playback.bitperfect.BitPerfectController
+import com.aureo.player.playback.eq.EqualizerController
 import com.aureo.player.usb.UsbAudioEngine
 import com.aureo.player.usb.UsbAudioManager
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,9 @@ class AureoApplication : Application() {
     lateinit var usbAudioEngine: UsbAudioEngine
         private set
 
+    lateinit var equalizerController: EqualizerController
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var preferences: AppPreferences
 
@@ -64,6 +68,7 @@ class AureoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         bitPerfectController = BitPerfectController(this)
+        equalizerController = EqualizerController(this)
         usbAudioManager = UsbAudioManager(this)
         usbAudioEngine = UsbAudioEngine(usbAudioManager)
         registerUsbReceiver()

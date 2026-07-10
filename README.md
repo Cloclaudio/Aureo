@@ -18,6 +18,7 @@ Ce dépôt contient la **Phase 1 (MVP)** ; les phases bit-perfect et DSD sont d�
 - 🎚️ **Badge de format** — extension / fréquence / profondeur de bits du morceau en cours ;
   pour le DSD, lecture directe de l'en-tête (`DSF · DSD64 · DoP · 176.4 kHz · 24 bit`).
 - 🔁 **Répétition** (off / all / one) et **aléatoire** depuis l'écran de lecture.
+- 🎛️ **Égaliseur** graphique (préréglages + bandes), appliqué à la sortie Android standard.
 - 🗂️ **Tri** du navigateur (nom A→Z / Z→A, plus récents / plus anciens), persisté.
 - 📜 **File d'attente** : voir la file, sauter à un morceau, réordonner (monter/descendre),
   retirer un élément, vider la file.
@@ -45,6 +46,20 @@ Le moteur audio est volontairement isolé derrière la `MediaSession` : les mote
 ```bash
 ./gradlew assembleDebug     # génère app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Build release signé
+
+1. Créez une keystore (une fois) :
+   ```bash
+   keytool -genkey -v -keystore aureo-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias aureo
+   ```
+2. Copiez `keystore.properties.example` en `keystore.properties` (git-ignoré) et renseignez les
+   chemins/mots de passe.
+3. Générez l'APK signé :
+   ```bash
+   ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+   ```
+   Sans `keystore.properties`, le build release retombe sur la signature debug.
 
 > Le projet a été échafaudé hors ligne : la première synchronisation Gradle téléchargera les
 > dépendances AndroidX/Media3 (dépôt Google Maven). Ouvrez-le dans Android Studio pour lancer

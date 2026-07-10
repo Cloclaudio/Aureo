@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aureo.player.playback.OutputRoute
@@ -24,6 +25,9 @@ class AppPreferences(private val context: Context) {
     private val keyRootDirect = booleanPreferencesKey("root_direct")
     private val keyOutputRoute = stringPreferencesKey("output_route")
     private val keySortOrder = stringPreferencesKey("sort_order")
+    private val keyEqEnabled = booleanPreferencesKey("eq_enabled")
+    private val keyEqLevels = stringPreferencesKey("eq_levels")
+    private val keyEqPreset = intPreferencesKey("eq_preset")
 
     val root: Flow<RootConfig?> = context.dataStore.data.map { prefs ->
         val uri = prefs[keyRootUri]?.let(Uri::parse) ?: return@map null
@@ -62,5 +66,29 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setSortOrder(order: SortOrder) {
         context.dataStore.edit { prefs -> prefs[keySortOrder] = order.name }
+    }
+
+    // --- Equalizer ---
+
+    val eqEnabled: Flow<Boolean> = context.dataStore.data.map { it[keyEqEnabled] ?: false }
+
+    /** Per-band levels in millibels, encoded as a comma-separated list. */
+    val eqLevels: Flow<List<Int>> = context.dataStore.data.map { prefs ->
+        prefs[keyEqLevels]?.split(',')?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
+    }
+
+    /** Selected preset index, or -1 for a custom (manual) setting. */
+    val eqPreset: Flow<Int> = context.dataStore.data.map { it[keyEqPreset] ?: -1 }
+
+    suspend fun setEqEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[keyEqEnabled] = enabled }
+    }
+
+    suspend fun setEqLevels(levels: List<Int>) {
+        context.dataStore.edit { it[keyEqLevels] = levels.joinToString(",") }
+    }
+
+    suspend fun setEqPreset(preset: Int) {
+        context.dataStore.edit { it[keyEqPreset] = preset }
     }
 }

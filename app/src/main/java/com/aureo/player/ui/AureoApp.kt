@@ -100,6 +100,7 @@ fun AureoApp(connection: PlaybackConnection) {
                 onSetOutputRoute = { application.setOutputRoute(it) },
                 onRequestUsbPermission = { application.usbAudioManager.requestPermission() },
                 onProbeUsb = { application.usbAudioEngine.probe() },
+                equalizer = application.equalizerController,
                 onChangeRoot = { scope.launch { prefs.clearRoot() } },
             )
         }
