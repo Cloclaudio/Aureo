@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aureo.player.AureoApplication
 import com.aureo.player.BuildConfig
 import com.aureo.player.R
-import com.aureo.player.data.AppPreferences
 import com.aureo.player.data.RootConfig
 import com.aureo.player.playback.PlaybackConnection
 import com.aureo.player.ui.usb.UsbActions
@@ -51,11 +50,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun AureoApp(connection: PlaybackConnection) {
     val context = LocalContext.current
-    val prefs = remember { AppPreferences(context) }
     val scope = rememberCoroutineScope()
     val controller by connection.controller.collectAsStateWithLifecycle()
 
     val application = remember(context) { context.applicationContext as AureoApplication }
+    val prefs = application.preferences
     val bitPerfectStatus by application.bitPerfectController.status.collectAsStateWithLifecycle()
     val usbState by application.usbAudioManager.state.collectAsStateWithLifecycle()
     val outputRoute by application.outputRoute.collectAsStateWithLifecycle()

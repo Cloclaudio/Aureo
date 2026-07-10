@@ -10,13 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import com.aureo.player.AureoApplication
 import com.aureo.player.BuildConfig
 import com.aureo.player.data.BrowserEntry
+import com.aureo.player.data.DirectFolderRepository
 import com.aureo.player.data.RootConfig
+import com.aureo.player.data.SafFolderRepository
 import com.aureo.player.playback.MediaItemFactory
 import com.aureo.player.playback.bitperfect.BitPerfectStatus
 import com.aureo.player.playback.eq.EqualizerController
@@ -44,10 +48,18 @@ fun MainScreen(
     equalizer: EqualizerController,
     onChangeRoot: () -> Unit,
 ) {
-    val browserVm: BrowserViewModel = viewModel()
+    val browserVm: BrowserViewModel = viewModel {
+        val app = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) as AureoApplication
+        BrowserViewModel(
+            saf = SafFolderRepository(app),
+            direct = DirectFolderRepository(app),
+            prefs = app.preferences,
+        )
+    }
     val playerVm: PlayerViewModel = viewModel()
     LaunchedEffect(root) { browserVm.setRoot(root.uri, root.direct) }
 
+    val browserState by browserVm.state.collectAsStateWithLifecycle()
     val playerState by rememberPlayerUiState(controller)
     val queueState by rememberQueueState(controller)
     val formatLabel by playerVm.formatLabel.collectAsStateWithLifecycle()
@@ -69,21 +81,21 @@ fun MainScreen(
     fun playFrom(entry: BrowserEntry) {
         val c = controller ?: return
         // DSD is played via the DoP extractor, so include it in the queue alongside PCM formats.
-        val playable = browserVm.state.entries.filter { it.isAudio }
+        val playable = browserState.entries.filter { it.isAudio }
         if (playable.isEmpty()) return
         val startIndex = playable.indexOfFirst { it.uri == entry.uri }.coerceAtLeast(0)
-        val items = playable.map { MediaItemFactory.from(it, browserVm.state.coverUri) }
+        val items = playable.map { MediaItemFactory.from(it, browserState.coverUri) }
         c.setMediaItems(items, startIndex, 0L)
         c.prepare()
         c.play()
     }
 
-    BackHandler(enabled = !showNowPlaying && browserVm.state.canGoUp) { browserVm.goUp() }
+    BackHandler(enabled = !showNowPlaying && browserState.canGoUp) { browserVm.goUp() }
 
     Scaffold(
         topBar = {
             AureoTopBar(
-                sortOrder = browserVm.state.sortOrder,
+                sortOrder = browserState.sortOrder,
                 onSetSortOrder = browserVm::setSortOrder,
                 onShowUsb = { showUsb = true },
                 onShowEqualizer = { showEqualizer = true },
@@ -103,7 +115,7 @@ fun MainScreen(
         },
     ) { innerPadding ->
         BrowserScreen(
-            state = browserVm.state,
+            state = browserState,
             onEntryClick = { entry ->
                 when {
                     entry.isDirectory -> browserVm.enter(entry)

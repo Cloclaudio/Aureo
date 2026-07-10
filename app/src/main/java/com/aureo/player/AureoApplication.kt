@@ -44,8 +44,11 @@ class AureoApplication : Application() {
     lateinit var equalizerController: EqualizerController
         private set
 
+    /** Single [AppPreferences] instance for the whole process — inject, don't re-create. */
+    lateinit var preferences: AppPreferences
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private lateinit var preferences: AppPreferences
 
     private val _outputRoute = MutableStateFlow(OutputRoute.AUTO)
     /** Currently selected output route, read synchronously by the audio sink. */
@@ -67,14 +70,14 @@ class AureoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        preferences = AppPreferences(this)
         bitPerfectController = BitPerfectController(this)
-        equalizerController = EqualizerController(this)
+        equalizerController = EqualizerController(preferences)
         usbAudioManager = UsbAudioManager(this)
         usbAudioEngine = UsbAudioEngine(usbAudioManager)
         registerUsbReceiver()
         usbAudioManager.refresh()
 
-        preferences = AppPreferences(this)
         appScope.launch { preferences.outputRoute.collect { _outputRoute.value = it } }
 
         playbackConnection = PlaybackConnection(this)

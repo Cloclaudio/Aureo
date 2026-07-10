@@ -1,19 +1,16 @@
 package com.aureo.player.ui.browser
 
-import android.app.Application
 import android.net.Uri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aureo.player.data.AppPreferences
 import com.aureo.player.data.BrowserEntry
-import com.aureo.player.data.DirectFolderRepository
 import com.aureo.player.data.FolderRepository
-import com.aureo.player.data.SafFolderRepository
 import com.aureo.player.data.SortOrder
+import com.aureo.player.data.SortPreferences
 import com.aureo.player.data.comparatorFor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** One folder on the navigation stack. */
@@ -31,28 +28,31 @@ data class BrowserUiState(
 }
 
 /**
- * Owns the folder navigation stack and current listing. Uses [AndroidViewModel] so the
- * default factory supplies the [Application] context — no custom factory needed.
+ * Owns the folder navigation stack and current listing. Dependencies are injected (see the
+ * `viewModel { }` initializer in MainScreen) so the class is unit-testable on the JVM.
  */
-class BrowserViewModel(application: Application) : AndroidViewModel(application) {
+class BrowserViewModel(
+    private val saf: FolderRepository,
+    private val direct: FolderRepository,
+    private val prefs: SortPreferences,
+) : ViewModel() {
 
-    private val saf = SafFolderRepository(application)
-    private val direct = DirectFolderRepository(application)
-    private val prefs = AppPreferences(application)
     private var repo: FolderRepository = saf
-
     private var rootUri: Uri? = null
     private var loadToken = 0
     private var rawEntries: List<BrowserEntry> = emptyList()
 
-    var state by mutableStateOf(BrowserUiState())
-        private set
+    private val _state = MutableStateFlow(BrowserUiState())
+    val state: StateFlow<BrowserUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
             prefs.sortOrder.collect { order ->
-                if (order != state.sortOrder) {
-                    state = state.copy(sortOrder = order, entries = rawEntries.sortedWith(comparatorFor(order)))
+                if (order != _state.value.sortOrder) {
+                    _state.value = _state.value.copy(
+                        sortOrder = order,
+                        entries = rawEntries.sortedWith(comparatorFor(order)),
+                    )
                 }
             }
         }
@@ -60,7 +60,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     /** Point the browser at [uri]; [isDirect] selects the file:// vs SAF backend. */
     fun setRoot(uri: Uri, isDirect: Boolean) {
-        if (uri == rootUri && state.stack.isNotEmpty()) return
+        if (uri == rootUri && _state.value.stack.isNotEmpty()) return
         repo = if (isDirect) direct else saf
         rootUri = uri
         loadInto(listOf(FolderRef(uri, repo.displayName(uri))))
@@ -68,19 +68,20 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     fun enter(entry: BrowserEntry) {
         if (!entry.isDirectory) return
-        loadInto(state.stack + FolderRef(entry.uri, entry.name))
+        loadInto(_state.value.stack + FolderRef(entry.uri, entry.name))
     }
 
     fun navigateTo(index: Int) {
-        if (index in state.stack.indices && index != state.stack.lastIndex) {
-            loadInto(state.stack.subList(0, index + 1))
+        val stack = _state.value.stack
+        if (index in stack.indices && index != stack.lastIndex) {
+            loadInto(stack.subList(0, index + 1))
         }
     }
 
     /** @return true if it moved up a level, false if already at the root. */
     fun goUp(): Boolean {
-        if (!state.canGoUp) return false
-        loadInto(state.stack.dropLast(1))
+        if (!_state.value.canGoUp) return false
+        loadInto(_state.value.stack.dropLast(1))
         return true
     }
 
@@ -91,15 +92,15 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private fun loadInto(stack: List<FolderRef>) {
         val folder = stack.last().uri
         val token = ++loadToken
-        state = state.copy(loading = true, stack = stack)
+        _state.value = _state.value.copy(loading = true, stack = stack)
         viewModelScope.launch {
             val entries = repo.list(folder)
             val cover = repo.findCover(folder)
             if (token == loadToken) {
                 rawEntries = entries
-                state = state.copy(
+                _state.value = _state.value.copy(
                     loading = false,
-                    entries = entries.sortedWith(comparatorFor(state.sortOrder)),
+                    entries = entries.sortedWith(comparatorFor(_state.value.sortOrder)),
                     coverUri = cover,
                 )
             }

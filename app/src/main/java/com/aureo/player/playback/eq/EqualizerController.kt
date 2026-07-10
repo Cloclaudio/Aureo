@@ -1,6 +1,5 @@
 package com.aureo.player.playback.eq
 
-import android.content.Context
 import android.media.audiofx.Equalizer
 import android.util.Log
 import com.aureo.player.data.AppPreferences
@@ -37,9 +36,8 @@ data class EqualizerState(
  * [attach] in onCreate and [detach] in onDestroy; the controller (and its coroutine scope) must
  * survive service restarts, so [detach] only releases the audio effect and stays re-attachable.
  */
-class EqualizerController(context: Context) {
+class EqualizerController(private val prefs: AppPreferences) {
 
-    private val prefs = AppPreferences(context.applicationContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow(EqualizerState())

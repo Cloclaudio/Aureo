@@ -18,8 +18,17 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 /** The chosen browsing root and whether it is a direct-file (vs SAF tree) root. */
 data class RootConfig(val uri: Uri, val direct: Boolean)
 
-/** Persists the root folder selection across launches. */
-class AppPreferences(private val context: Context) {
+/** The narrow preference surface the browser needs — lets tests substitute a fake. */
+interface SortPreferences {
+    val sortOrder: Flow<SortOrder>
+    suspend fun setSortOrder(order: SortOrder)
+}
+
+/**
+ * Persists user settings across launches. A single instance is exposed by
+ * [com.aureo.player.AureoApplication] — inject it rather than constructing new ones.
+ */
+class AppPreferences(private val context: Context) : SortPreferences {
 
     private val keyRootUri = stringPreferencesKey("root_uri")
     private val keyRootDirect = booleanPreferencesKey("root_direct")
@@ -59,12 +68,12 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { prefs -> prefs[keyOutputRoute] = route.name }
     }
 
-    val sortOrder: Flow<SortOrder> = context.dataStore.data.map { prefs ->
+    override val sortOrder: Flow<SortOrder> = context.dataStore.data.map { prefs ->
         prefs[keySortOrder]?.let { name -> runCatching { SortOrder.valueOf(name) }.getOrNull() }
             ?: SortOrder.NAME_ASC
     }
 
-    suspend fun setSortOrder(order: SortOrder) {
+    override suspend fun setSortOrder(order: SortOrder) {
         context.dataStore.edit { prefs -> prefs[keySortOrder] = order.name }
     }
 
