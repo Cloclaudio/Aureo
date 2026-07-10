@@ -8,6 +8,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioMixerAttributes
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -100,6 +101,7 @@ class BitPerfectController(context: Context) {
             val name = device.deviceLabel()
             val match = bitPerfectMatch(device, sampleRateHz, channelCount)
             _status.value = if (match != null && applyPreferred(device, match)) {
+                Log.i(TAG, "Bit-perfect active: ${match.format.sampleRate} Hz on $name")
                 BitPerfectStatus(
                     mode = BitPerfectMode.ACTIVE,
                     deviceName = name,
@@ -107,6 +109,11 @@ class BitPerfectController(context: Context) {
                     bitDepth = encodingToBits(match.format.encoding),
                 )
             } else {
+                Log.i(
+                    TAG,
+                    "No bit-perfect path for $sampleRateHz Hz on $name " +
+                        "(match=${match != null}) — standard output",
+                )
                 clearPreferred()
                 BitPerfectStatus(BitPerfectMode.FALLBACK, deviceName = name, sampleRateHz = sampleRateHz)
             }
@@ -120,6 +127,7 @@ class BitPerfectController(context: Context) {
         channelCount: Int,
     ): AudioMixerAttributes? {
         val supported = runCatching { audioManager.getSupportedMixerAttributes(device) }
+            .onFailure { Log.w(TAG, "getSupportedMixerAttributes failed", it) }
             .getOrDefault(emptyList())
             .filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
         return supported.firstOrNull {
@@ -130,7 +138,9 @@ class BitPerfectController(context: Context) {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun applyPreferred(device: AudioDeviceInfo, attrs: AudioMixerAttributes): Boolean =
         runCatching { audioManager.setPreferredMixerAttributes(mediaAttributes, device, attrs) }
+            .onFailure { Log.w(TAG, "setPreferredMixerAttributes threw", it) }
             .getOrDefault(false)
+            .also { if (!it) Log.w(TAG, "setPreferredMixerAttributes refused for ${attrs.format.sampleRate} Hz") }
 
     private fun clearPreferred() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
@@ -140,6 +150,10 @@ class BitPerfectController(context: Context) {
 
     private fun AudioDeviceInfo.deviceLabel(): String =
         productName?.toString()?.takeIf { it.isNotBlank() } ?: "DAC USB"
+
+    private companion object {
+        const val TAG = "AureoBitPerfect"
+    }
 
     private fun encodingToBits(encoding: Int): Int? = when (encoding) {
         AudioFormat.ENCODING_PCM_16BIT -> 16

@@ -1,6 +1,7 @@
 package com.aureo.player.usb
 
 import android.hardware.usb.UsbDeviceConnection
+import android.util.Log
 
 /**
  * USB Audio Class control requests. Currently: telling the DAC which sample rate to clock at —
@@ -59,9 +60,14 @@ object UsbControl {
         val r = sampleRateRequest(caps, alt, rate)
         val sent = runCatching {
             connection.controlTransfer(r.requestType, r.request, r.value, r.index, r.data, r.data.size, TIMEOUT_MS)
-        }.getOrDefault(-1)
+        }.onFailure { Log.w(TAG, "SET_CUR controlTransfer threw", it) }.getOrDefault(-1)
+        if (sent < 0) {
+            Log.w(TAG, "SET_CUR sampling frequency $rate Hz rejected (${caps.version}, wIndex=0x${r.index.toString(16)})")
+        }
         return sent >= 0
     }
+
+    private const val TAG = "AureoUsb"
 
     /** Little-endian encoding of [value] into [bytes] bytes. */
     fun le(value: Int, bytes: Int): ByteArray =

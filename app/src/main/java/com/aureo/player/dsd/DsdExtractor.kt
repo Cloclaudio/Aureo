@@ -3,6 +3,7 @@ package com.aureo.player.dsd
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.ParserException
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor
@@ -45,11 +46,12 @@ class DsdExtractor : Extractor {
 
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
         val currentInfo = info ?: parseHeader(input)?.also { info = it }
-            ?: throw IllegalStateException("Not a supported DSD file")
+            ?: throw ParserException.createForMalformedContainer("Malformed or unsupported DSD file", null)
 
         val track = trackOutput ?: return Extractor.RESULT_END_OF_INPUT
 
         if (!positionedAtData) {
+            // DsdHeader guarantees dataOffset lies within the sniffed prefix, so the Int cast is safe.
             input.skipFully(currentInfo.dataOffset.toInt())
             positionedAtData = true
         }

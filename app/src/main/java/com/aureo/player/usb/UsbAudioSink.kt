@@ -1,5 +1,6 @@
 package com.aureo.player.usb
 
+import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -48,6 +49,7 @@ class UsbAudioSink(
                 return // bypass the wrapped (AudioTrack) sink
             }
             opened?.close()
+            Log.w(TAG, "USB-native route selected but no stream for ${inputFormat.sampleRate} Hz — falling back to Android output")
         }
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
@@ -103,5 +105,9 @@ class UsbAudioSink(
         sampleRate = 0
         baselineFrames = 0L
         endOfStream = false
+    }
+
+    private companion object {
+        const val TAG = "AureoUsb"
     }
 }

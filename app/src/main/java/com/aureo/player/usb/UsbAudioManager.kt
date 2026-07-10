@@ -10,6 +10,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,13 +68,20 @@ class UsbAudioManager(context: Context) {
         }
     }
 
-    /** Requests USB permission; call [refresh] again once granted. */
+    /** Requests USB permission; the result broadcast triggers a [refresh]. */
     fun requestPermission() {
         val manager = usbManager ?: return
         val device = manager.deviceList.values.firstOrNull(::hasAudioInterface) ?: return
         registerReceiverOnce()
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_IMMUTABLE else 0
-        val intent = PendingIntent.getBroadcast(appContext, 0, Intent(ACTION_PERMISSION).setPackage(appContext.packageName), flags)
+        // Must be MUTABLE: the system fills in EXTRA_DEVICE / EXTRA_PERMISSION_GRANTED when it
+        // sends the result. The intent stays safe because it is explicit (setPackage).
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val intent = PendingIntent.getBroadcast(
+            appContext,
+            0,
+            Intent(ACTION_PERMISSION).setPackage(appContext.packageName),
+            flags,
+        )
         manager.requestPermission(device, intent)
     }
 
@@ -84,22 +92,37 @@ class UsbAudioManager(context: Context) {
     fun openForOutput(rate: Int, bits: Int): OpenUsbInterface? {
         val manager = usbManager ?: return null
         val device = manager.deviceList.values.firstOrNull(::hasAudioInterface) ?: return null
-        if (!manager.hasPermission(device)) return null
+        if (!manager.hasPermission(device)) {
+            Log.w(TAG, "openForOutput: no USB permission for ${device.deviceLabel()}")
+            return null
+        }
         val caps = readCapabilities(manager, device)
-        val alt = caps.bestMatch(rate, bits) ?: return null
+        val alt = caps.bestMatch(rate, bits)
+        if (alt == null) {
+            Log.w(TAG, "openForOutput: no alt setting matches $rate Hz / $bits-bit (caps: ${caps.altSettings.size} alt)")
+            return null
+        }
 
         val usbInterface = (0 until device.interfaceCount)
             .map(device::getInterface)
             .firstOrNull { it.id == alt.interfaceId && it.alternateSetting == alt.altSetting }
-            ?: return null
+        if (usbInterface == null) {
+            Log.w(TAG, "openForOutput: interface ${alt.interfaceId}/alt ${alt.altSetting} not found on device")
+            return null
+        }
 
         val connection = manager.openDevice(device) ?: return null
         if (!connection.claimInterface(usbInterface, true)) {
+            Log.w(TAG, "openForOutput: claimInterface(${alt.interfaceId}) failed")
             connection.close()
             return null
         }
-        connection.setInterface(usbInterface) // activate the streaming alt setting
-        UsbControl.setSampleRate(connection, caps, alt, rate)
+        if (!connection.setInterface(usbInterface)) { // activate the streaming alt setting
+            Log.w(TAG, "openForOutput: setInterface(alt ${alt.altSetting}) failed — native SETINTERFACE will retry")
+        }
+        if (!UsbControl.setSampleRate(connection, caps, alt, rate)) {
+            Log.w(TAG, "openForOutput: SET_CUR $rate Hz failed — device may clock at a wrong rate (pitch)")
+        }
 
         return OpenUsbInterface(
             connection = connection,
@@ -148,7 +171,10 @@ class UsbAudioManager(context: Context) {
         if (permissionReceiver != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == ACTION_PERMISSION) refresh()
+                if (intent.action != ACTION_PERMISSION) return
+                val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                Log.i(TAG, "USB permission ${if (granted) "granted" else "denied"}")
+                refresh()
             }
         }
         permissionReceiver = receiver
@@ -166,5 +192,6 @@ class UsbAudioManager(context: Context) {
 
     private companion object {
         const val ACTION_PERMISSION = "com.aureo.player.USB_PERMISSION"
+        const val TAG = "AureoUsb"
     }
 }

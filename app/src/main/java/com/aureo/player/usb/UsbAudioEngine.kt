@@ -1,6 +1,7 @@
 package com.aureo.player.usb
 
 import android.hardware.usb.UsbDeviceConnection
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,10 +57,12 @@ class UsbAudioEngine(private val manager: UsbAudioManager) {
             open.intervalsPerSecond,
         )
         if (handle == 0L || !NativeUsbAudio.nativeStart(handle)) {
+            Log.w(TAG, "Native stream open/start failed (if ${alt.interfaceId}/alt ${alt.altSetting}, ep 0x${alt.endpointAddress.toString(16)})")
             if (handle != 0L) NativeUsbAudio.nativeClose(handle)
             open.connection.close()
             return null
         }
+        Log.i(TAG, "Native USB stream started: ${open.sampleRate} Hz, ${alt.bitResolution}-bit, ${alt.channels} ch")
         return UsbStream(handle, open.connection)
     }
 
@@ -104,5 +107,9 @@ class UsbAudioEngine(private val manager: UsbAudioManager) {
         } finally {
             open.connection.close()
         }
+    }
+
+    private companion object {
+        const val TAG = "AureoUsb"
     }
 }

@@ -69,9 +69,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        // These are Application-scoped singletons: only detach what this service attached in
+        // onCreate — both stay re-attachable for the next service instance.
         (application as AureoApplication).run {
             bitPerfectController.release()
-            equalizerController.release()
+            equalizerController.detach()
         }
         mediaSession?.run {
             player.release()

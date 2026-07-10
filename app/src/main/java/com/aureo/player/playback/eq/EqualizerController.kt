@@ -2,11 +2,11 @@ package com.aureo.player.playback.eq
 
 import android.content.Context
 import android.media.audiofx.Equalizer
+import android.util.Log
 import com.aureo.player.data.AppPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +32,10 @@ data class EqualizerState(
  * turned off. With no effect attached (the default), the audio path stays untouched — so bit-perfect
  * output is preserved. The EQ therefore affects only the standard Android output; it does not (and
  * must not) apply to the bit-perfect or native-USB paths.
+ *
+ * Lifecycle: this controller is an Application-scoped singleton. The playback service calls
+ * [attach] in onCreate and [detach] in onDestroy; the controller (and its coroutine scope) must
+ * survive service restarts, so [detach] only releases the audio effect and stays re-attachable.
  */
 class EqualizerController(context: Context) {
 
@@ -59,12 +63,18 @@ class EqualizerController(context: Context) {
             val probe = Equalizer(PRIORITY, audioSessionId)
             readCapabilities(probe)
             probe.release()
-        }.isSuccess
+        }.onFailure { Log.w(TAG, "Equalizer probe failed for session $audioSessionId", it) }.isSuccess
         if (!ok || bandCount == 0) {
             _state.value = EqualizerState(available = false)
             return
         }
         scope.launch { loadPersisted() }
+    }
+
+    /** Releases the audio effect but keeps the controller re-attachable (see class doc). */
+    fun detach() {
+        releaseEqualizer()
+        sessionId = null
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -93,18 +103,13 @@ class EqualizerController(context: Context) {
             eq?.usePreset(index.toShort())
             eq?.let { for (i in 0 until bandCount) levels[i] = it.getBandLevel(i.toShort()).toInt() }
             eq?.setEnabled(true)
-        }
+        }.onFailure { Log.w(TAG, "Applying preset $index failed", it) }
         publish(enabled = true)
         scope.launch {
             prefs.setEqEnabled(true)
             prefs.setEqPreset(index)
             prefs.setEqLevels(levels.toList())
         }
-    }
-
-    fun release() {
-        releaseEqualizer()
-        scope.cancel()
     }
 
     private suspend fun loadPersisted() {
@@ -128,13 +133,17 @@ class EqualizerController(context: Context) {
                 for (i in 0 until bandCount) eq.setBandLevel(i.toShort(), levels[i].toShort())
             }
             eq.setEnabled(true)
-        }
+        }.onFailure { Log.w(TAG, "Enabling equalizer failed", it) }
         publish(enabled = true)
     }
 
     private fun ensureEqualizer(): Equalizer? {
         val sid = sessionId ?: return null
-        if (equalizer == null) equalizer = runCatching { Equalizer(PRIORITY, sid) }.getOrNull()
+        if (equalizer == null) {
+            equalizer = runCatching { Equalizer(PRIORITY, sid) }
+                .onFailure { Log.w(TAG, "Creating equalizer effect failed", it) }
+                .getOrNull()
+        }
         return equalizer
     }
 
@@ -167,5 +176,6 @@ class EqualizerController(context: Context) {
 
     private companion object {
         const val PRIORITY = 0
+        const val TAG = "AureoEq"
     }
 }
