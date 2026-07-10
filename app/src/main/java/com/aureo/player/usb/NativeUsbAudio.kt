@@ -13,8 +13,12 @@ object NativeUsbAudio {
     val isAvailable: Boolean = runCatching { System.loadLibrary("aureo_usb") }.isSuccess
 
     /**
-     * Opens the isochronous OUT endpoint on an already-claimed interface.
-     * @param fd the USB file descriptor from [OpenUsbInterface.fileDescriptor].
+     * Opens the isochronous OUT endpoint on an already-claimed, alt-selected interface and allocates
+     * the URB ring.
+     *
+     * @param fd USB file descriptor from [OpenUsbInterface.fileDescriptor].
+     * @param frameBytes bytes per audio frame (channels × subframe size).
+     * @param intervalsPerSecond isochronous service intervals per second (packet-rate clock).
      * @return an opaque handle, or 0 on failure.
      */
     external fun nativeOpen(
@@ -22,13 +26,20 @@ object NativeUsbAudio {
         interfaceId: Int,
         altSetting: Int,
         endpointAddress: Int,
-        packetSize: Int,
+        maxPacketSize: Int,
+        bInterval: Int,
+        sampleRate: Int,
+        frameBytes: Int,
+        intervalsPerSecond: Int,
     ): Long
 
     external fun nativeStart(handle: Long): Boolean
 
-    /** Queues PCM/DoP/native-DSD frames for isochronous transfer. Returns bytes accepted. */
+    /** Queues PCM/DoP frames; blocks when the ring is full (real-time back-pressure). */
     external fun nativeWrite(handle: Long, data: ByteArray, length: Int): Int
+
+    /** Frames actually transferred to the DAC so far (for the playback clock). */
+    external fun nativeFramesPlayed(handle: Long): Long
 
     external fun nativeStop(handle: Long)
 

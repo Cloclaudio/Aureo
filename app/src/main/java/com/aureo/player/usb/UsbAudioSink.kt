@@ -28,9 +28,8 @@ class UsbAudioSink(
 ) : ForwardingAudioSink(sink) {
 
     private var stream: UsbStream? = null
-    private var bytesPerFrame = 0
     private var sampleRate = 0
-    private var framesWritten = 0L
+    private var baselineFrames = 0L
     private var endOfStream = false
     private var scratch = ByteArray(0)
 
@@ -43,9 +42,8 @@ class UsbAudioSink(
             val opened = engine.openStream(inputFormat.sampleRate, bits)
             if (opened != null && frameSize > 0) {
                 stream = opened
-                bytesPerFrame = frameSize
                 sampleRate = inputFormat.sampleRate
-                framesWritten = 0
+                baselineFrames = 0L
                 endOfStream = false
                 return // bypass the wrapped (AudioTrack) sink
             }
@@ -64,15 +62,16 @@ class UsbAudioSink(
         if (remaining <= 0) return true
         if (scratch.size < remaining) scratch = ByteArray(remaining)
         buffer.get(scratch, 0, remaining)
-        val written = active.write(scratch, remaining)
-        if (written > 0 && bytesPerFrame > 0) framesWritten += written / bytesPerFrame
+        active.write(scratch, remaining) // blocks when the native ring is full (real-time pacing)
         return true
     }
 
+    /** Position comes from frames actually transferred to the DAC, minus the last flush baseline. */
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
-        if (stream == null) return super.getCurrentPositionUs(sourceEnded)
+        val active = stream ?: return super.getCurrentPositionUs(sourceEnded)
         if (sampleRate <= 0) return 0L
-        return framesWritten * 1_000_000L / sampleRate
+        val played = (active.framesPlayed() - baselineFrames).coerceAtLeast(0L)
+        return played * 1_000_000L / sampleRate
     }
 
     override fun isEnded(): Boolean = if (stream != null) endOfStream else super.isEnded()
@@ -84,8 +83,9 @@ class UsbAudioSink(
     }
 
     override fun flush() {
-        if (stream != null) {
-            framesWritten = 0
+        val active = stream
+        if (active != null) {
+            baselineFrames = active.framesPlayed()
             endOfStream = false
         } else {
             super.flush()
@@ -100,9 +100,8 @@ class UsbAudioSink(
     private fun closeStream() {
         stream?.close()
         stream = null
-        bytesPerFrame = 0
         sampleRate = 0
-        framesWritten = 0
+        baselineFrames = 0L
         endOfStream = false
     }
 }

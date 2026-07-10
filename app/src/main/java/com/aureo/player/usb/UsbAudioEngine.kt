@@ -14,6 +14,9 @@ class UsbStream internal constructor(
 ) {
     fun write(data: ByteArray, length: Int): Int = NativeUsbAudio.nativeWrite(handle, data, length)
 
+    /** Frames actually transferred to the DAC so far. */
+    fun framesPlayed(): Long = NativeUsbAudio.nativeFramesPlayed(handle)
+
     fun close() {
         NativeUsbAudio.nativeStop(handle)
         NativeUsbAudio.nativeClose(handle)
@@ -42,7 +45,15 @@ class UsbAudioEngine(private val manager: UsbAudioManager) {
         val open = manager.openForOutput(rate, bits) ?: return null
         val alt = open.altSetting
         val handle = NativeUsbAudio.nativeOpen(
-            open.fileDescriptor, alt.interfaceId, alt.altSetting, alt.endpointAddress, alt.maxPacketSize,
+            open.fileDescriptor,
+            alt.interfaceId,
+            alt.altSetting,
+            alt.endpointAddress,
+            alt.maxPacketSize,
+            alt.bInterval,
+            open.sampleRate,
+            alt.bytesPerFrame,
+            open.intervalsPerSecond,
         )
         if (handle == 0L || !NativeUsbAudio.nativeStart(handle)) {
             if (handle != 0L) NativeUsbAudio.nativeClose(handle)
@@ -62,7 +73,15 @@ class UsbAudioEngine(private val manager: UsbAudioManager) {
         try {
             val alt = open.altSetting
             val handle = NativeUsbAudio.nativeOpen(
-                open.fileDescriptor, alt.interfaceId, alt.altSetting, alt.endpointAddress, alt.maxPacketSize,
+                open.fileDescriptor,
+                alt.interfaceId,
+                alt.altSetting,
+                alt.endpointAddress,
+                alt.maxPacketSize,
+                alt.bInterval,
+                open.sampleRate,
+                alt.bytesPerFrame,
+                open.intervalsPerSecond,
             )
             if (handle == 0L) {
                 return@withContext UsbProbeResult(false, "nativeOpen a échoué (SETINTERFACE).")

@@ -94,9 +94,16 @@ pour le contourner :
     compilée.
   - `NativeUsbAudio` — pont JNI chargé en sécurité (`isAvailable` faux si la lib n'est pas
     compilée → repli automatique).
-  - `cpp/usb_uac.cpp` + `CMakeLists.txt` — **squelette** du driver isochrone (ioctls usbdevfs :
-    `SETINTERFACE`, `SUBMITURB`/`REAPURB` en `URB_TYPE_ISO`). Reste à faire sur appareil : anneau
-    de URBs multi-tampon, reaping asynchrone, endpoint de feedback, récupération XRUN.
+  - `UsbControl` — requête `SET_CUR` de fréquence d'échantillonnage (endpoint UAC1 / clock UAC2)
+    pour faire cadencer le DAC à la fréquence native. `UsbAudioManager.openForOutput` sélectionne
+    l'alt setting exact (format/débit) et applique la fréquence avant le streaming.
+  - `cpp/usb_uac.cpp` + `CMakeLists.txt` — **driver isochrone** : anneau de URBs (`URB_TYPE_ISO`,
+    `ISO_ASAP`) maintenu soumis, **thread de reaping** (`REAPURB`) qui recharge/resoumet, tampon en
+    anneau alimenté par `nativeWrite` qui **bloque quand plein** (régulation temps réel, sans
+    horloge murale), **paquétisation fractionnaire** (ex. 44.1 kHz → 44/45 échantillons/ms), et
+    compteur de trames réellement transférées (horloge de position du sink). Reste, selon le DAC :
+    l'endpoint de **feedback** (rate-matching des endpoints asynchrones) — non implémenté ; les
+    endpoints adaptatifs/synchrones fonctionnent.
 
   Le module natif est **désactivé par défaut** (build standard sans NDK). Pour l'activer :
   ```bash
@@ -114,5 +121,7 @@ pour le contourner :
 - **Phase 2 (bit-perfect natif Android 14+)** — implémentée ; à valider sur appareil + DAC USB.
 - **Phase 3 (DSD → DoP)** — cœur DSD + extracteur Media3 + tests. ✅ ; sortie audible à valider
   sur DAC DoP.
-- **Phase 3 étape 2 (driver USB natif)** — fondations : couche UAC (parsing/découverte/permission)
-  + pont JNI + squelette natif isochrone (flag `-PenableNativeUsb`). 🚧 À compléter sur matériel.
+- **Phase 3 étape 2 (driver USB natif)** — couche UAC (parsing/découverte/permission/fréquence),
+  commutation de moteur (`UsbAudioSink`), driver isochrone complet (anneau URB + reaping + back-
+  pressure temps réel + horloge de position). 🎧 À valider sur DAC (flag `-PenableNativeUsb` ;
+  feedback endpoint asynchrone restant).

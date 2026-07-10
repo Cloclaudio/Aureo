@@ -31,6 +31,9 @@ data class OpenUsbInterface(
     val connection: UsbDeviceConnection,
     val fileDescriptor: Int,
     val altSetting: UsbAltSetting,
+    val sampleRate: Int,
+    /** Isochronous service intervals per second (drives packet sizing in the native driver). */
+    val intervalsPerSecond: Int,
 )
 
 /**
@@ -74,22 +77,51 @@ class UsbAudioManager(context: Context) {
         manager.requestPermission(device, intent)
     }
 
-    /** Claims the streaming interface matching [rate]/[bits] and returns a handle for the driver. */
+    /**
+     * Claims the streaming interface whose format matches [rate]/[bits], selects the alt setting,
+     * tells the DAC to clock at [rate], and returns a handle for the native driver.
+     */
     fun openForOutput(rate: Int, bits: Int): OpenUsbInterface? {
         val manager = usbManager ?: return null
         val device = manager.deviceList.values.firstOrNull(::hasAudioInterface) ?: return null
         if (!manager.hasPermission(device)) return null
         val caps = readCapabilities(manager, device)
         val alt = caps.bestMatch(rate, bits) ?: return null
-        val connection = manager.openDevice(device) ?: return null
+
         val usbInterface = (0 until device.interfaceCount)
             .map(device::getInterface)
-            .firstOrNull { it.id == alt.interfaceId }
-        if (usbInterface == null || !connection.claimInterface(usbInterface, true)) {
+            .firstOrNull { it.id == alt.interfaceId && it.alternateSetting == alt.altSetting }
+            ?: return null
+
+        val connection = manager.openDevice(device) ?: return null
+        if (!connection.claimInterface(usbInterface, true)) {
             connection.close()
             return null
         }
-        return OpenUsbInterface(connection, connection.fileDescriptor, alt)
+        connection.setInterface(usbInterface) // activate the streaming alt setting
+        UsbControl.setSampleRate(connection, caps, alt, rate)
+
+        return OpenUsbInterface(
+            connection = connection,
+            fileDescriptor = connection.fileDescriptor,
+            altSetting = alt,
+            sampleRate = rate,
+            intervalsPerSecond = intervalsPerSecond(device, alt.bInterval),
+        )
+    }
+
+    /** Isochronous service intervals per second, from bus speed and the endpoint bInterval. */
+    private fun intervalsPerSecond(device: UsbDevice, bInterval: Int): Int {
+        val interval = bInterval.coerceAtLeast(1)
+        val highSpeedOrFaster =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && device.speed >= UsbDevice.SPEED_HIGH
+        return if (highSpeedOrFaster) {
+            // 8000 microframes/s; service interval = 2^(bInterval-1) microframes.
+            (8000 / (1 shl (interval - 1))).coerceAtLeast(1)
+        } else {
+            // Full speed: 1 ms frames; service interval = bInterval ms.
+            (1000 / interval).coerceAtLeast(1)
+        }
     }
 
     fun release() {

@@ -1,22 +1,36 @@
-// Native USB Audio Class 2.0 output driver — SKELETON.
+// Native USB Audio Class 2.0 output driver.
 //
 // Streams audio to a USB DAC's isochronous OUT endpoint via the Linux usbdevfs ioctl interface,
 // bypassing AudioFlinger, AAudio and the kernel snd-usb-audio driver entirely (the "true
 // bit-perfect" / native-DSD path). The JNI surface matches com.aureo.player.usb.NativeUsbAudio.
 //
-// What is implemented here: opening the claimed fd, selecting the alternate setting, and a minimal
-// single-URB isochronous submit/reap cycle — enough to bring up sound on device and iterate.
-// What still needs on-device work (marked TODO): a multi-URB ring for glitch-free streaming,
-// asynchronous reaping on a dedicated thread, feedback-endpoint rate matching, and XRUN recovery.
+// Design:
+//   * A ring of URBs, each carrying several isochronous packets, is kept submitted at all times.
+//   * A worker thread reaps completed URBs and immediately refills + resubmits them, so the
+//     endpoint is never starved (isochronous transfers must be continuous).
+//   * Audio arrives from Java via nativeWrite into a byte ring buffer. The worker drains it at the
+//     real device rate; when the ring is full nativeWrite blocks — that back-pressure paces the
+//     decoder at real time (no wall clock needed). On underrun the worker emits silence.
+//   * Per-packet frame counts use fractional accumulation (e.g. 44.1 kHz → alternating 44/45
+//     samples per 1 ms interval) so the average rate is exact.
+//
+// Still device-dependent and to validate on hardware: asynchronous-endpoint feedback (rate
+// matching via the feedback endpoint) is not implemented; adaptive/synchronous endpoints work.
 
 #include <jni.h>
 #include <android/log.h>
 #include <linux/usbdevice_fs.h>
 #include <sys/ioctl.h>
+
+#include <atomic>
 #include <cerrno>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 #define LOG_TAG "AureoUsb"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -24,37 +38,127 @@
 
 namespace {
 
-struct IsoContext {
-    int fd = -1;
-    int endpoint = 0;   // bEndpointAddress (OUT, e.g. 0x01)
-    int packetSize = 0; // wMaxPacketSize of the iso endpoint
-    bool running = false;
+constexpr int kNumUrbs = 4;
+constexpr int kPacketsPerUrb = 8;
+
+// Simple single-producer/single-consumer byte ring buffer, guarded by the driver mutex.
+struct Ring {
+    std::vector<uint8_t> data;
+    size_t head = 0;
+    size_t count = 0;
+
+    void init(size_t capacity) {
+        data.assign(capacity, 0);
+        head = 0;
+        count = 0;
+    }
+    size_t capacity() const { return data.size(); }
+    size_t space() const { return data.size() - count; }
+
+    void push(const uint8_t *src, size_t n) {
+        size_t tail = (head + count) % data.size();
+        for (size_t i = 0; i < n; ++i) {
+            data[tail] = src[i];
+            tail = (tail + 1) % data.size();
+        }
+        count += n;
+    }
+    // Copies up to n bytes into dst; returns bytes actually read.
+    size_t pop(uint8_t *dst, size_t n) {
+        size_t got = n < count ? n : count;
+        for (size_t i = 0; i < got; ++i) {
+            dst[i] = data[head];
+            head = (head + 1) % data.size();
+        }
+        count -= got;
+        return got;
+    }
 };
 
-// Allocates a usbdevfs URB sized for `packets` isochronous frames plus its data buffer.
-usbdevfs_urb *allocIsoUrb(int endpoint, int packets, int packetSize) {
+struct IsoDriver {
+    int fd = -1;
+    int endpoint = 0;
+    int maxPacket = 0;
+    int frameBytes = 0;
+    int sampleRate = 0;
+    int intervalsPerSecond = 1;
+
+    std::vector<usbdevfs_urb *> urbs;
+    std::vector<std::vector<uint8_t>> buffers;
+
+    std::mutex mtx;
+    std::condition_variable cvSpace;
+    Ring ring;
+    double sampleAccum = 0.0;
+
+    std::thread worker;
+    std::atomic<bool> running{false};
+    std::atomic<long> framesConsumed{0};
+};
+
+usbdevfs_urb *allocIsoUrb(int endpoint, int packets) {
     auto *urb = static_cast<usbdevfs_urb *>(
             calloc(1, sizeof(usbdevfs_urb) + packets * sizeof(usbdevfs_iso_packet_desc)));
     if (urb == nullptr) return nullptr;
-    urb->buffer = calloc(1, static_cast<size_t>(packets) * packetSize);
-    if (urb->buffer == nullptr) {
-        free(urb);
-        return nullptr;
-    }
     urb->type = USBDEVFS_URB_TYPE_ISO;
     urb->endpoint = static_cast<unsigned char>(endpoint);
+    urb->flags = USBDEVFS_URB_ISO_ASAP;
     urb->number_of_packets = packets;
-    urb->buffer_length = packets * packetSize;
-    for (int i = 0; i < packets; ++i) {
-        urb->iso_frame_desc[i].length = static_cast<unsigned int>(packetSize);
-    }
     return urb;
 }
 
-void freeIsoUrb(usbdevfs_urb *urb) {
-    if (urb == nullptr) return;
-    free(urb->buffer);
-    free(urb);
+// Fills one URB's packets from the ring (silence on underrun) and updates the played-frame counter.
+void fillUrb(IsoDriver *d, usbdevfs_urb *urb) {
+    auto *buf = static_cast<uint8_t *>(urb->buffer);
+    const int wholePacket = (d->maxPacket / d->frameBytes) * d->frameBytes;
+    int offset = 0;
+    long realBytes = 0;
+
+    {
+        std::lock_guard<std::mutex> lock(d->mtx);
+        for (int p = 0; p < urb->number_of_packets; ++p) {
+            d->sampleAccum += static_cast<double>(d->sampleRate) / d->intervalsPerSecond;
+            int frames = static_cast<int>(d->sampleAccum);
+            d->sampleAccum -= frames;
+            int bytes = frames * d->frameBytes;
+            if (bytes > wholePacket) bytes = wholePacket;
+
+            size_t got = d->ring.pop(buf + offset, static_cast<size_t>(bytes));
+            memset(buf + offset + got, 0, static_cast<size_t>(bytes) - got); // silence padding
+            realBytes += static_cast<long>(got);
+
+            urb->iso_frame_desc[p].length = static_cast<unsigned int>(bytes);
+            offset += bytes;
+        }
+    }
+    d->cvSpace.notify_all();
+
+    urb->buffer_length = offset;
+    if (d->frameBytes > 0) d->framesConsumed.fetch_add(realBytes / d->frameBytes);
+}
+
+void workerLoop(IsoDriver *d) {
+    for (auto *urb : d->urbs) {
+        fillUrb(d, urb);
+        if (ioctl(d->fd, USBDEVFS_SUBMITURB, urb) < 0) {
+            LOGE("initial SUBMITURB failed: %s", strerror(errno));
+        }
+    }
+
+    while (d->running.load()) {
+        usbdevfs_urb *reaped = nullptr;
+        if (ioctl(d->fd, USBDEVFS_REAPURB, &reaped) < 0) {
+            if (errno == EINTR) continue;
+            if (errno == ENODEV || errno == ESHUTDOWN) break;
+            continue;
+        }
+        if (reaped == nullptr || !d->running.load()) break;
+
+        fillUrb(d, reaped);
+        if (ioctl(d->fd, USBDEVFS_SUBMITURB, reaped) < 0) {
+            if (errno == ENODEV || errno == ESHUTDOWN) break;
+        }
+    }
 }
 
 } // namespace
@@ -63,8 +167,13 @@ extern "C" {
 
 JNIEXPORT jlong JNICALL
 Java_com_aureo_player_usb_NativeUsbAudio_nativeOpen(
-        JNIEnv *, jobject, jint fd, jint interfaceId, jint altSetting,
-        jint endpointAddress, jint packetSize) {
+        JNIEnv *, jobject, jint fd, jint interfaceId, jint altSetting, jint endpointAddress,
+        jint maxPacketSize, jint /*bInterval*/, jint sampleRate, jint frameBytes,
+        jint intervalsPerSecond) {
+    if (frameBytes <= 0 || sampleRate <= 0 || intervalsPerSecond <= 0 || maxPacketSize < frameBytes) {
+        return 0;
+    }
+
     usbdevfs_setinterface setIf{};
     setIf.interface = static_cast<unsigned int>(interfaceId);
     setIf.altsetting = static_cast<unsigned int>(altSetting);
@@ -72,63 +181,88 @@ Java_com_aureo_player_usb_NativeUsbAudio_nativeOpen(
         LOGE("SETINTERFACE(if=%d alt=%d) failed: %s", interfaceId, altSetting, strerror(errno));
         return 0;
     }
-    auto *ctx = new IsoContext();
-    ctx->fd = fd;
-    ctx->endpoint = endpointAddress;
-    ctx->packetSize = packetSize;
-    LOGI("Opened iso endpoint 0x%02x packetSize=%d", endpointAddress, packetSize);
-    return reinterpret_cast<jlong>(ctx);
+
+    auto *d = new IsoDriver();
+    d->fd = fd;
+    d->endpoint = endpointAddress;
+    d->maxPacket = maxPacketSize;
+    d->frameBytes = frameBytes;
+    d->sampleRate = sampleRate;
+    d->intervalsPerSecond = intervalsPerSecond;
+
+    // ~250 ms of back-pressure headroom.
+    d->ring.init(static_cast<size_t>(sampleRate) * frameBytes / 4 + 65536);
+
+    d->urbs.resize(kNumUrbs, nullptr);
+    d->buffers.resize(kNumUrbs);
+    for (int i = 0; i < kNumUrbs; ++i) {
+        usbdevfs_urb *urb = allocIsoUrb(endpointAddress, kPacketsPerUrb);
+        if (urb == nullptr) {
+            delete d;
+            return 0;
+        }
+        d->buffers[i].assign(static_cast<size_t>(kPacketsPerUrb) * maxPacketSize, 0);
+        urb->buffer = d->buffers[i].data();
+        d->urbs[i] = urb;
+    }
+
+    LOGI("Opened iso ep 0x%02x rate=%d frameBytes=%d intervals/s=%d", endpointAddress,
+         sampleRate, frameBytes, intervalsPerSecond);
+    return reinterpret_cast<jlong>(d);
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_aureo_player_usb_NativeUsbAudio_nativeStart(JNIEnv *, jobject, jlong handle) {
-    auto *ctx = reinterpret_cast<IsoContext *>(handle);
-    if (ctx == nullptr) return JNI_FALSE;
-    ctx->running = true;
-    // TODO: prime a ring of URBs and start an async reaping thread for glitch-free streaming.
+    auto *d = reinterpret_cast<IsoDriver *>(handle);
+    if (d == nullptr || d->running.load()) return JNI_FALSE;
+    d->running.store(true);
+    d->worker = std::thread(workerLoop, d);
     return JNI_TRUE;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_aureo_player_usb_NativeUsbAudio_nativeWrite(
         JNIEnv *env, jobject, jlong handle, jbyteArray data, jint length) {
-    auto *ctx = reinterpret_cast<IsoContext *>(handle);
-    if (ctx == nullptr || !ctx->running || ctx->packetSize <= 0) return -1;
+    auto *d = reinterpret_cast<IsoDriver *>(handle);
+    if (d == nullptr || !d->running.load() || length <= 0) return -1;
 
-    const int packets = length / ctx->packetSize;
-    if (packets <= 0) return 0;
+    std::vector<uint8_t> tmp(static_cast<size_t>(length));
+    env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte *>(tmp.data()));
 
-    usbdevfs_urb *urb = allocIsoUrb(ctx->endpoint, packets, ctx->packetSize);
-    if (urb == nullptr) return -1;
-
-    env->GetByteArrayRegion(data, 0, packets * ctx->packetSize,
-                            static_cast<jbyte *>(urb->buffer));
-
-    int written = -1;
-    if (ioctl(ctx->fd, USBDEVFS_SUBMITURB, urb) < 0) {
-        LOGE("SUBMITURB failed: %s", strerror(errno));
-    } else {
-        // Synchronous reap for the skeleton; a real driver reaps asynchronously.
-        usbdevfs_urb *reaped = nullptr;
-        if (ioctl(ctx->fd, USBDEVFS_REAPURB, &reaped) == 0 && reaped == urb) {
-            written = static_cast<int>(urb->actual_length);
-        }
+    std::unique_lock<std::mutex> lock(d->mtx);
+    while (d->ring.space() < static_cast<size_t>(length) && d->running.load()) {
+        d->cvSpace.wait(lock);
     }
-    freeIsoUrb(urb);
-    return written;
+    if (!d->running.load()) return -1;
+    d->ring.push(tmp.data(), static_cast<size_t>(length));
+    return length;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_aureo_player_usb_NativeUsbAudio_nativeFramesPlayed(JNIEnv *, jobject, jlong handle) {
+    auto *d = reinterpret_cast<IsoDriver *>(handle);
+    return d == nullptr ? 0 : d->framesConsumed.load();
 }
 
 JNIEXPORT void JNICALL
 Java_com_aureo_player_usb_NativeUsbAudio_nativeStop(JNIEnv *, jobject, jlong handle) {
-    auto *ctx = reinterpret_cast<IsoContext *>(handle);
-    if (ctx != nullptr) ctx->running = false;
-    // TODO: USBDEVFS_DISCARDURB any in-flight URBs.
+    auto *d = reinterpret_cast<IsoDriver *>(handle);
+    if (d == nullptr) return;
+
+    d->running.store(false);
+    d->cvSpace.notify_all(); // release a blocked writer
+    for (auto *urb : d->urbs) {
+        ioctl(d->fd, USBDEVFS_DISCARDURB, urb); // unblock REAPURB
+    }
+    if (d->worker.joinable()) d->worker.join();
 }
 
 JNIEXPORT void JNICALL
 Java_com_aureo_player_usb_NativeUsbAudio_nativeClose(JNIEnv *, jobject, jlong handle) {
-    auto *ctx = reinterpret_cast<IsoContext *>(handle);
-    delete ctx; // The fd is owned by the Java UsbDeviceConnection; do not close it here.
+    auto *d = reinterpret_cast<IsoDriver *>(handle);
+    if (d == nullptr) return;
+    for (auto *urb : d->urbs) free(urb);
+    delete d; // The fd is owned by the Java UsbDeviceConnection; do not close it here.
 }
 
 } // extern "C"

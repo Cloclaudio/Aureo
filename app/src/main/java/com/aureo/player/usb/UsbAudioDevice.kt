@@ -9,6 +9,7 @@ enum class UacVersion { UAC1, UAC2, UNKNOWN }
  *
  * @param sampleRates discrete/continuous rates from the format descriptor. Populated for UAC1;
  *   empty for UAC2 where rates are read from the clock source via control requests.
+ * @param bInterval endpoint polling interval; drives the isochronous service interval.
  */
 data class UsbAltSetting(
     val interfaceId: Int,
@@ -19,12 +20,20 @@ data class UsbAltSetting(
     val sampleRates: List<Int>,
     val endpointAddress: Int,
     val maxPacketSize: Int,
-)
+    val bInterval: Int = 1,
+) {
+    /** Bytes per audio frame (all channels): the isochronous transfer granularity. */
+    val bytesPerFrame: Int get() = subframeBytes * channels
+}
 
 /** Parsed audio capabilities of a connected USB DAC. */
 data class UsbAudioCapabilities(
     val version: UacVersion,
     val altSettings: List<UsbAltSetting>,
+    /** AudioControl interface number (wIndex low byte for UAC2 class requests). */
+    val controlInterface: Int = 0,
+    /** UAC2 clock-source entity id (wIndex high byte for the sample-rate request); 0 if none/UAC1. */
+    val clockSourceId: Int = 0,
 ) {
     val maxBitDepth: Int get() = altSettings.maxOfOrNull { it.bitResolution } ?: 0
 
