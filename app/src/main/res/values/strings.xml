@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aureo</string>
+    <string name="choose_folder">Choisir un dossier de musique</string>
+    <string name="choose_folder_desc">Sélectionnez le dossier racine contenant vos fichiers audio.</string>
+    <string name="pick_folder">Parcourir…</string>
+    <string name="grant_all_files">Accès complet aux fichiers (mode direct)</string>
+    <string name="up">Dossier parent</string>
+    <string name="play">Lecture</string>
+    <string name="pause">Pause</string>
+    <string name="previous">Précédent</string>
+    <string name="next">Suivant</string>
+    <string name="now_playing">Lecture en cours</string>
+    <string name="dsd_unsupported">La lecture DSD arrive dans une prochaine version (phase bit-perfect).</string>
+    <string name="empty_folder">Aucun dossier ou fichier audio ici.</string>
+    <string name="notification_channel_name">Lecture</string>
+</resources>

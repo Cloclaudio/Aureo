@@ -1,0 +1,141 @@
+package com.aureo.player.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.session.MediaController
+import com.aureo.player.data.BrowserEntry
+import com.aureo.player.data.RootConfig
+import com.aureo.player.playback.FormatReader
+import com.aureo.player.playback.MediaItemFactory
+import com.aureo.player.ui.browser.BrowserScreen
+import com.aureo.player.ui.browser.BrowserViewModel
+import com.aureo.player.ui.components.MiniPlayer
+import com.aureo.player.ui.components.rememberPlayerUiState
+import com.aureo.player.ui.nowplaying.NowPlayingScreen
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(
+    root: RootConfig,
+    controller: MediaController?,
+    onChangeRoot: () -> Unit,
+) {
+    val context = LocalContext.current
+    val browserVm: BrowserViewModel = viewModel()
+    LaunchedEffect(root) { browserVm.setRoot(root.uri, root.direct) }
+
+    val playerState by rememberPlayerUiState(controller)
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+
+    // Format badge (sample rate / bit depth) for the current track.
+    var formatLabel by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(playerState.mediaId) {
+        val uri = playerState.playbackUri
+        formatLabel = if (uri == null) {
+            null
+        } else {
+            val ext = uri.lastPathSegment?.substringAfterLast('.', "").orEmpty()
+            FormatReader.read(context, uri, ext).label().ifEmpty { null }
+        }
+    }
+
+    // Poll position for the seek bar while a track is loaded.
+    var positionMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(controller, playerState.mediaId, playerState.isPlaying) {
+        while (true) {
+            positionMs = controller?.currentPosition ?: 0L
+            delay(500)
+        }
+    }
+
+    fun playFrom(entry: BrowserEntry) {
+        val c = controller ?: return
+        val playable = browserVm.state.entries.filter { it.isPlayable }
+        if (playable.isEmpty()) return
+        val startIndex = playable.indexOfFirst { it.uri == entry.uri }.coerceAtLeast(0)
+        val items = playable.map { MediaItemFactory.from(it, browserVm.state.coverUri) }
+        c.setMediaItems(items, startIndex, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    BackHandler(enabled = !showNowPlaying && browserVm.state.canGoUp) { browserVm.goUp() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Aureo") },
+                actions = {
+                    IconButton(onClick = onChangeRoot) {
+                        Icon(Icons.Filled.CreateNewFolder, contentDescription = "Changer de dossier")
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (playerState.hasMedia) {
+                MiniPlayer(
+                    ui = playerState,
+                    onPlayPause = { controller?.togglePlay() },
+                    onNext = { controller?.seekToNextMediaItem() },
+                    onClick = { showNowPlaying = true },
+                )
+            }
+        },
+    ) { innerPadding ->
+        BrowserScreen(
+            state = browserVm.state,
+            onEntryClick = { entry ->
+                when {
+                    entry.isDirectory -> browserVm.enter(entry)
+                    entry.isPlayable -> playFrom(entry)
+                    entry.isDsd -> Toast.makeText(
+                        context,
+                        "La lecture DSD arrive dans une prochaine version (phase bit-perfect).",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+            onCrumbClick = { browserVm.navigateTo(it) },
+            modifier = Modifier.padding(innerPadding),
+        )
+    }
+
+    if (showNowPlaying && playerState.hasMedia) {
+        NowPlayingScreen(
+            ui = playerState,
+            formatLabel = formatLabel,
+            positionMs = positionMs,
+            onSeek = { controller?.seekTo(it) },
+            onPlayPause = { controller?.togglePlay() },
+            onNext = { controller?.seekToNextMediaItem() },
+            onPrevious = { controller?.seekToPreviousMediaItem() },
+            onCollapse = { showNowPlaying = false },
+        )
+    }
+}
+
+private fun MediaController.togglePlay() {
+    if (isPlaying) pause() else play()
+}
