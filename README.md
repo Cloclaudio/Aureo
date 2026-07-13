@@ -18,7 +18,8 @@ Ce dépôt contient la **Phase 1 (MVP)** ; les phases bit-perfect et DSD sont d�
 - 🎚️ **Badge de format** — extension / fréquence / profondeur de bits du morceau en cours ;
   pour le DSD, lecture directe de l'en-tête (`DSF · DSD64 · DoP · 176.4 kHz · 24 bit`).
 - 🔁 **Répétition** (off / all / one) et **aléatoire** depuis l'écran de lecture.
-- 🎛️ **Égaliseur** graphique (préréglages + bandes), appliqué à la sortie Android standard.
+- 🎛️ **Égaliseur 10 bandes** (31 Hz → 16 kHz, octaves ISO, ±15 dB) sur l'effet système
+  `DynamicsProcessing` (Android 9+), avec préréglages ; appliqué à la sortie Android standard.
 - 🗂️ **Tri** du navigateur (nom A→Z / Z→A, plus récents / plus anciens), persisté.
 - 📜 **File d'attente** : voir la file, sauter à un morceau, réordonner (monter/descendre),
   retirer un élément, vider la file.

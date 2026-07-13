@@ -55,9 +55,17 @@
     <string name="queue_remove">Retirer</string>
 
     <!-- Equalizer -->
-    <string name="eq_unavailable">Égaliseur non disponible sur cet appareil.</string>
+    <string name="eq_unavailable">Égaliseur non disponible sur cet appareil (Android 9 minimum).</string>
     <string name="eq_preset">Préréglage : %1$s</string>
     <string name="eq_custom">Personnalisé</string>
+    <string name="eq_preset_flat">Neutre</string>
+    <string name="eq_preset_bass">Basses +</string>
+    <string name="eq_preset_treble">Aigus +</string>
+    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_pop">Pop</string>
+    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_classical">Classique</string>
+    <string name="eq_preset_vocal">Voix</string>
     <string name="eq_note">L\'égaliseur s\'applique à la sortie Android standard. Il est contourné (pour préserver le signal) en mode bit-perfect et USB natif.</string>
 
     <!-- About -->

@@ -109,15 +109,16 @@ fun EqualizerScreen(
 private fun PresetPicker(state: EqualizerState, onUsePreset: (Int) -> Unit) {
     if (state.presets.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val label = state.presets.getOrNull(state.selectedPreset) ?: stringResource(R.string.eq_custom)
+    val label = state.presets.getOrNull(state.selectedPreset)?.let { stringResource(it.labelRes) }
+        ?: stringResource(R.string.eq_custom)
     Box(Modifier.padding(vertical = 8.dp)) {
         OutlinedButton(onClick = { open = true }) {
             Text(stringResource(R.string.eq_preset, label))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            state.presets.forEachIndexed { index, name ->
+            state.presets.forEachIndexed { index, preset ->
                 DropdownMenuItem(
-                    text = { Text(name) },
+                    text = { Text(stringResource(preset.labelRes)) },
                     onClick = {
                         onUsePreset(index)
                         open = false
